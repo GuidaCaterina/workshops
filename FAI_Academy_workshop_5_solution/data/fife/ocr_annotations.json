@@ -1,0 +1,91 @@
+{
+  "schema_version": "1.0",
+  "annotations": [
+    {
+      "document_id": "factoring-written-statement",
+      "source_sha256": "2b9a41fad3976fb9f854b178a67097247c7cc871e88f9b731b58aebea7f71936",
+      "page_number": 12,
+      "region_id": "factoring-written-statement.p12.image2.r2",
+      "region_bbox": [
+        56.700001,
+        425,
+        547.200012,
+        705.329956
+      ],
+      "omitted_content_reason": "Perimetro concordato: testo inglese e recapiti; pittogrammi e le etichette nelle altre scritture restano nel rendering e non vengono trascritte.",
+      "evidence": "Revisione visiva del rendering 300 DPI della pagina 12; coordinate in punti PDF non ruotati.",
+      "crops": [
+        {
+          "crop_id": "english",
+          "bbox": [
+            103,
+            438,
+            295,
+            655
+          ],
+          "purpose": "Contenuto inglese: formati accessibili e contatti"
+        },
+        {
+          "crop_id": "language-title",
+          "bbox": [
+            300,
+            438,
+            545,
+            462
+          ],
+          "purpose": "Titolo inglese Language Lines"
+        },
+        {
+          "crop_id": "language-phone-1",
+          "bbox": [
+            300,
+            485,
+            545,
+            503
+          ],
+          "purpose": "Language Lines: recapito nella prima riga"
+        },
+        {
+          "crop_id": "language-phone-2",
+          "bbox": [
+            300,
+            527,
+            545,
+            547
+          ],
+          "purpose": "Language Lines: recapito nella seconda riga"
+        },
+        {
+          "crop_id": "language-phone-3",
+          "bbox": [
+            300,
+            567,
+            545,
+            585
+          ],
+          "purpose": "Language Lines: recapito nella terza riga"
+        },
+        {
+          "crop_id": "language-phone-4",
+          "bbox": [
+            300,
+            603,
+            545,
+            622
+          ],
+          "purpose": "Language Lines: recapito nella quarta riga"
+        },
+        {
+          "crop_id": "language-phone-5",
+          "bbox": [
+            300,
+            643,
+            545,
+            662
+          ],
+          "purpose": "Language Lines: recapito nella quinta riga"
+        }
+      ]
+    }
+  ]
+}

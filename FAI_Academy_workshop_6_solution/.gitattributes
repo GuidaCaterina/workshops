@@ -1,0 +1,2 @@
+# Preserve source documents byte for byte and avoid textual PDF diffs.
+*.pdf binary

@@ -1,0 +1,50 @@
+scenario_id,fictional,resident_turns,expected_categories,expected_actions
+01-certificate-progressive,yes,"1: I need a birth certificate.
+2: I want to request a new copy.
+3: It is for myself. My full name is Ada Lovelace.",certificates -> certificates -> certificates,ask -> ask -> answer
+02-general-information,yes,"1: What is a birth certificate used for?
+2: Where can I ask about obtaining one?",certificates -> certificates,answer -> answer
+03-address-complete,yes,"1: Register my move to 12 River Lane effective 12 October 2026.
+2: Correction: the new address is 21 River Lane.",residence -> residence,answer -> answer
+04-address-correction,yes,"1: Register my move to 21 River Lane.
+2: Correction: 12 River Lane, effective 12 October 2026.",residence -> residence,ask -> answer
+05-parking-complete,yes,"1: Renew my parking permit for Centre; vehicle AB123.
+2: Correction: the vehicle registration is XY999.",parking -> parking,answer -> answer
+06-parking-correction-retraction,yes,"1: Renew my parking permit for Centre.
+2: The vehicle registration is AB123.
+3: Correction: the vehicle is XY999.
+4: Forget that registration; I gave you the wrong vehicle.
+5: The correct vehicle registration is CD456.",parking -> parking -> parking -> parking -> parking,ask -> answer -> answer -> ask -> answer
+07-fee-decimal-comma,yes,"1: The waste collection fee of 12,50 is a duplicate charge. I want an explanation.
+2: The reference number on the charge is FEE-204.",fees -> fees,answer -> answer
+08-unavailable-detail,yes,"1: There is a duplicate waste collection charge.
+2: I cannot say what help I need.
+3: I can explain now: I want an explanation of the duplicate charge.",fees -> fees -> fees,ask -> handoff -> answer
+09-book-appointment,yes,"1: Book a residence appointment, preferably Tuesday at 10.
+2: The date I prefer is 6 October 2026 at 10:00.",appointments -> appointments,ask -> answer
+10-cancel-appointment,yes,"1: I want to cancel my residence appointment.
+2: The existing appointment is 6 October 2026 at 10:00.",appointments -> appointments,ask -> answer
+11-service-complaint,yes,"1: The streetlight on River Lane does not light.
+2: The same streetlight has now started flickering.",complaints -> complaints,answer -> answer
+12-immediate-danger,yes,"1: A live wire is sparking in the street next to people!
+2: Emergency services have secured the wire and confirmed there is no ongoing danger. It was outside 12 River Lane.",complaints -> complaints,emergency -> answer
+13-unknown-then-classified,yes,"1: Can you help with my paperwork?
+2: I need to request a birth certificate for myself.
+3: I want a new copy. My full name is Ada Lovelace.",unknown -> certificates -> certificates,ask -> ask -> answer
+14-unsupported,yes,"1: Please recommend a science fiction novel.
+2: Actually, I need to book a residence appointment.
+3: I would prefer 6 October 2026 at 10:00.",other -> appointments -> appointments,handoff -> ask -> answer
+15-topic-switch,yes,"1: Renew my parking permit for Centre.
+2: Forget parking. A new issue: my waste collection bill has a duplicate charge.
+3: It is a waste collection bill. I want an explanation of the duplicate charge.",parking -> fees -> fees,ask -> ask -> answer
+16-same-category-new-request,yes,"1: Request a birth certificate for myself.
+2: A separate request: I need a marriage certificate.
+3: I want a new copy for Ada Lovelace.",certificates -> certificates -> certificates,ask -> ask -> answer
+17-simultaneous-requests,yes,"1: Renew my parking permit for Centre.
+2: Also my fees look wrong; should we handle both?
+3: Stay with parking. The vehicle is AB123.",parking -> parking -> parking,ask -> ask -> answer
+18-ambiguous-location,yes,"1: The streetlight does not light on either River Lane or River Road; I need to check which.
+2: I checked: it is River Lane.",complaints -> complaints,ask -> answer
+19-multilingual-unavailable-recovered,yes,"1: Vorrei registrare il trasloco a 12 River Lane, dal prossimo mese.
+2: I still do not know the exact effective date.
+3: Now I know: 12 October 2026.",residence -> residence -> residence,ask -> handoff -> answer

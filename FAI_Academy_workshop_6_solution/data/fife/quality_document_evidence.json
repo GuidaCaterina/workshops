@@ -1,0 +1,55 @@
+[
+  {
+    "case_id": "booking-frequency-and-points",
+    "document_id": "booking-bulky-uplift",
+    "source_sha256": "09275189a845cbc31e1faa3b779e6381cf81bf69fc15b2a073c6edddc1cf08c1",
+    "page_numbers": [1],
+    "description": "Pagina 1 verificata visivamente: frequenza della prenotazione, limite di punti e necessità di più raccolte oltre il limite.",
+    "assertions": [
+      {"kind": "text", "terms": ["one bulky uplift", "every four weeks"]},
+      {"kind": "text", "terms": ["Each booking", "maximum allocation of 18 points"]},
+      {"kind": "text", "terms": ["more than 18 points", "more than one uplift"]}
+    ]
+  },
+  {
+    "case_id": "housing-non-emergency-appointment",
+    "document_id": "housing-repairs",
+    "source_sha256": "20521a6c89168bfcee398c350b9a7367d4f11fd09d42a506c421f478bb0ea63f",
+    "page_numbers": [2],
+    "description": "Pagina 2 verificata visivamente: riparazioni non urgenti, canale online, SMS se disponibile un numero mobile, email altrimenti e cinque giorni lavorativi.",
+    "assertions": [
+      {"kind": "text", "terms": ["not an emergency", "report this online", "text message", "mobile number", "If not", "email", "within five working days"]}
+    ]
+  },
+  {
+    "case_id": "complaint-definition-scope",
+    "document_id": "make-complaint",
+    "source_sha256": "cf0df4be94111b48cc9d497fefe6cb479e356eb7372e90257f71f76bc714abe8",
+    "page_numbers": [1],
+    "description": "Pagina 1 verificata visivamente: la definizione comprende azione, mancata azione e standard dei servizi forniti dal Council o per suo conto.",
+    "assertions": [
+      {"kind": "text", "terms": ["expression of dissatisfaction", "action or lack of action", "standard of service", "on our behalf"]}
+    ]
+  },
+  {
+    "case_id": "roads-contact-and-trunk-responsibility",
+    "document_id": "road-maintenance",
+    "source_sha256": "d3e1f371e8ca8acfa3df757e15158075845d145e9c8211640be4578f219df5eb",
+    "page_numbers": [1],
+    "description": "Pagina 1 verificata visivamente: contatti ordinari ed emergenze e responsabilità separata di Traffic Scotland per le trunk roads.",
+    "assertions": [
+      {"kind": "text", "terms": ["03451 55 00 11", "Monday to Friday", "8am to 6pm", "emergency", "03451 55 00 99"]},
+      {"kind": "text", "terms": ["not responsible", "trunk road", "Traffic Scotland", "0800 028 1414"]}
+    ]
+  },
+  {
+    "case_id": "lighting-contact-hours-emergency",
+    "document_id": "street-lighting",
+    "source_sha256": "5761c58911d94b536ebb5b6c2cca8b50d72f556798dd78225ef2ac4c557c1bab",
+    "page_numbers": [1],
+    "description": "Pagina 1 verificata visivamente: numero ordinario tra le 8 e le 18 e numero distinto per emergenze fuori orario.",
+    "assertions": [
+      {"kind": "text", "terms": ["03451 55 00 11", "8 am", "6 pm", "out of hours", "03451 55 00 99"]}
+    ]
+  }
+]

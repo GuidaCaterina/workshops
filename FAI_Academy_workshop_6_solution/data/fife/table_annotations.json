@@ -1,0 +1,210 @@
+{
+  "schema_version": "1.0",
+  "annotations": [
+    {
+      "document_id": "factoring-written-statement",
+      "source_sha256": "2b9a41fad3976fb9f854b178a67097247c7cc871e88f9b731b58aebea7f71936",
+      "page_number": 5,
+      "reason": "La tabella non ha intestazioni stampate. Conservare la prima riga come dati e usare etichette tecniche dichiarate; i nomi inferiti da find_tables non sono intestazioni della fonte.",
+      "evidence": "PDF originale tmp/pdfs/dunfermline2/Final-Written-Statement-Final-2025.pdf, pagina 5; rendering conservato in work/documents/renders.",
+      "source_key": "factoring-written-statement.p5.table1",
+      "group_id": "factoring-written-statement.p5.table1",
+      "title": "6.8 Repair Target Times",
+      "header_policy": "generated",
+      "column_labels": [
+        "Column 1",
+        "Column 2",
+        "Column 3"
+      ],
+      "expected_rows": 4,
+      "expected_columns": 3,
+      "note_element_ids": [
+        "native.751ea9097f8632b2ac899cea"
+      ]
+    },
+    {
+      "document_id": "factoring-written-statement",
+      "source_sha256": "2b9a41fad3976fb9f854b178a67097247c7cc871e88f9b731b58aebea7f71936",
+      "page_number": 5,
+      "reason": "La tabella non ha intestazioni stampate. Conservare la prima riga come dati e usare etichette tecniche dichiarate; i nomi inferiti da find_tables non sono intestazioni della fonte.",
+      "evidence": "PDF originale tmp/pdfs/dunfermline2/Final-Written-Statement-Final-2025.pdf, pagina 5; rendering conservato in work/documents/renders.",
+      "source_key": "factoring-written-statement.p5.table2",
+      "group_id": "factoring-written-statement.p5.table2",
+      "title": "6.9 How to report a communal repair",
+      "header_policy": "generated",
+      "column_labels": [
+        "Column 1",
+        "Column 2",
+        "Column 3"
+      ],
+      "expected_rows": 2,
+      "expected_columns": 3
+    },
+    {
+      "document_id": "factoring-written-statement",
+      "source_sha256": "2b9a41fad3976fb9f854b178a67097247c7cc871e88f9b731b58aebea7f71936",
+      "page_number": 7,
+      "reason": "La tabella non ha intestazioni stampate. Conservare la prima riga come dati e usare etichette tecniche dichiarate; i nomi inferiti da find_tables non sono intestazioni della fonte.",
+      "evidence": "PDF originale tmp/pdfs/dunfermline2/Final-Written-Statement-Final-2025.pdf, pagina 7; rendering conservato in work/documents/renders.",
+      "source_key": "factoring-written-statement.p7.table1",
+      "group_id": "factoring-written-statement.p7.table1",
+      "title": "9.6 Payment Methods",
+      "header_policy": "generated",
+      "column_labels": [
+        "Column 1",
+        "Column 2"
+      ],
+      "expected_rows": 5,
+      "expected_columns": 2
+    },
+    {
+      "document_id": "bulky-items",
+      "source_sha256": "2c4549e4e7c4b421835e51a7725dcadbba243228bb099b9605d89f8551321327",
+      "page_number": 1,
+      "reason": "Struttura e relazioni verificate sui rendering originali a 300 DPI.",
+      "evidence": "PDF originale tmp/pdfs/dunfermline2/Items we collect _ Fife Council.pdf, pagina 1; rendering conservato in work/documents/renders.",
+      "source_key": "bulky-items.p1.table1",
+      "group_id": "bulky-items.item-list",
+      "title": "Bulky uplift item list",
+      "header_policy": "first_row",
+      "expected_rows": 3,
+      "expected_columns": 3,
+      "join_first_row": false
+    },
+    {
+      "document_id": "bulky-items",
+      "source_sha256": "2c4549e4e7c4b421835e51a7725dcadbba243228bb099b9605d89f8551321327",
+      "page_number": 2,
+      "reason": "Intestazioni Item/Notes/Units ripetute. La prima riga dati continua Black/household waste bags della pagina 1: massimo 70 litri e avvertenze nella stessa riga; unità 9 già nella pagina 1. Il rettangolo vuoto a larghezza intera dopo l’ultima riga chiusa è il bordo del contenitore tagliato dalla stampa, non una riga dati; esclusione verificata sul rendering.",
+      "evidence": "PDF originale tmp/pdfs/dunfermline2/Items we collect _ Fife Council.pdf, pagina 2; rendering conservato in work/documents/renders.",
+      "source_key": "bulky-items.p2.table1",
+      "group_id": "bulky-items.item-list",
+      "title": "Bulky uplift item list",
+      "header_policy": "first_row",
+      "expected_rows": 19,
+      "expected_columns": 3,
+      "join_first_row": true,
+      "native_trailing_border_artifact": true
+    },
+    {
+      "document_id": "bulky-items",
+      "source_sha256": "2c4549e4e7c4b421835e51a7725dcadbba243228bb099b9605d89f8551321327",
+      "page_number": 3,
+      "reason": "Struttura e relazioni verificate sui rendering originali a 300 DPI. Il rettangolo vuoto a larghezza intera dopo l’ultima riga chiusa è il bordo del contenitore tagliato dalla stampa, non una riga dati; esclusione verificata sul rendering.",
+      "evidence": "PDF originale tmp/pdfs/dunfermline2/Items we collect _ Fife Council.pdf, pagina 3; rendering conservato in work/documents/renders.",
+      "source_key": "bulky-items.p3.table1",
+      "group_id": "bulky-items.item-list",
+      "title": "Bulky uplift item list",
+      "header_policy": "first_row",
+      "expected_rows": 17,
+      "expected_columns": 3,
+      "join_first_row": false,
+      "native_trailing_border_artifact": true
+    },
+    {
+      "document_id": "bulky-items",
+      "source_sha256": "2c4549e4e7c4b421835e51a7725dcadbba243228bb099b9605d89f8551321327",
+      "page_number": 4,
+      "reason": "Struttura e relazioni verificate sui rendering originali a 300 DPI. Il rettangolo vuoto a larghezza intera dopo l’ultima riga chiusa è il bordo del contenitore tagliato dalla stampa, non una riga dati; esclusione verificata sul rendering.",
+      "evidence": "PDF originale tmp/pdfs/dunfermline2/Items we collect _ Fife Council.pdf, pagina 4; rendering conservato in work/documents/renders.",
+      "source_key": "bulky-items.p4.table1",
+      "group_id": "bulky-items.item-list",
+      "title": "Bulky uplift item list",
+      "header_policy": "first_row",
+      "expected_rows": 21,
+      "expected_columns": 3,
+      "join_first_row": false,
+      "native_trailing_border_artifact": true
+    },
+    {
+      "document_id": "bulky-items",
+      "source_sha256": "2c4549e4e7c4b421835e51a7725dcadbba243228bb099b9605d89f8551321327",
+      "page_number": 5,
+      "reason": "Struttura e relazioni verificate sui rendering originali a 300 DPI.",
+      "evidence": "PDF originale tmp/pdfs/dunfermline2/Items we collect _ Fife Council.pdf, pagina 5; rendering conservato in work/documents/renders.",
+      "source_key": "bulky-items.p5.table1",
+      "group_id": "bulky-items.item-list",
+      "title": "Bulky uplift item list",
+      "header_policy": "first_row",
+      "expected_rows": 3,
+      "expected_columns": 3,
+      "join_first_row": false
+    },
+    {
+      "document_id": "dunfermline-recycling",
+      "source_sha256": "70dd418f539a5626100ad10a00df80d06282e553d92f378429fb3d94bfad3942",
+      "page_number": 1,
+      "reason": "Griglia tre colonne. La linea OCR Accepted Alternative attraversa due intestazioni: dividere per intervalli di caratteri senza cambiare il testo. Ultima riga Mattresses parzialmente tagliata; continua nella pagina 2.",
+      "evidence": "PDF originale tmp/pdfs/dunfermline2/screencapture-fife-gov-uk-facilities-recycling-centre-dunfermline-2026-10-06-15_29_46.pdf, pagina 1; rendering conservato in work/documents/renders.",
+      "source_key": "dunfermline-recycling.p1.image1.r3",
+      "group_id": "dunfermline-recycling.accepted",
+      "title": "Accepted materials",
+      "title_origin": "technical",
+      "header_policy": "first_row",
+      "expected_rows": 21,
+      "expected_columns": 3,
+      "open_end": true,
+      "line_splits": [
+        {
+          "raw_text": "Accepted Alternative",
+          "parts": [
+            {
+              "column": 1,
+              "start": 0,
+              "end": 9
+            },
+            {
+              "column": 2,
+              "start": 9,
+              "end": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "document_id": "dunfermline-recycling",
+      "source_sha256": "70dd418f539a5626100ad10a00df80d06282e553d92f378429fb3d94bfad3942",
+      "page_number": 2,
+      "reason": "Stesse tre colonne, prima riga Mattresses in continuazione con la riga tagliata al fondo della pagina 1; il nome e Yes sono leggibili nella pagina 2. Le alternative vuote rimangono vuote.",
+      "evidence": "PDF originale tmp/pdfs/dunfermline2/screencapture-fife-gov-uk-facilities-recycling-centre-dunfermline-2026-10-06-15_29_46.pdf, pagina 2; rendering conservato in work/documents/renders.",
+      "source_key": "dunfermline-recycling.p2.image1.r1",
+      "group_id": "dunfermline-recycling.accepted",
+      "title": "Accepted materials",
+      "title_origin": "technical",
+      "header_policy": "inherit",
+      "expected_rows": 17,
+      "expected_columns": 3,
+      "open_start": true,
+      "join_first_row": true
+    },
+    {
+      "document_id": "dunfermline-recycling",
+      "source_sha256": "70dd418f539a5626100ad10a00df80d06282e553d92f378429fb3d94bfad3942",
+      "page_number": 2,
+      "reason": "Struttura e relazioni verificate sui rendering originali a 300 DPI.",
+      "evidence": "PDF originale tmp/pdfs/dunfermline2/screencapture-fife-gov-uk-facilities-recycling-centre-dunfermline-2026-10-06-15_29_46.pdf, pagina 2; rendering conservato in work/documents/renders.",
+      "source_key": "dunfermline-recycling.p2.image1.r3",
+      "group_id": "dunfermline-recycling.excluded",
+      "title": "Materials not accepted",
+      "title_origin": "technical",
+      "header_policy": "first_row",
+      "expected_rows": 6,
+      "expected_columns": 2
+    },
+    {
+      "document_id": "dunfermline-recycling",
+      "source_sha256": "70dd418f539a5626100ad10a00df80d06282e553d92f378429fb3d94bfad3942",
+      "page_number": 3,
+      "reason": "Struttura e relazioni verificate sui rendering originali a 300 DPI.",
+      "evidence": "PDF originale tmp/pdfs/dunfermline2/screencapture-fife-gov-uk-facilities-recycling-centre-dunfermline-2026-10-06-15_29_46.pdf, pagina 3; rendering conservato in work/documents/renders.",
+      "source_key": "dunfermline-recycling.p3.image1.r2",
+      "group_id": "dunfermline-recycling.vehicles",
+      "title": "Vehicle access",
+      "title_origin": "technical",
+      "header_policy": "first_row",
+      "expected_rows": 11,
+      "expected_columns": 4
+    }
+  ]
+}

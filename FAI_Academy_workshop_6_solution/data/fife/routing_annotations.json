@@ -1,0 +1,479 @@
+{
+  "schema_version": "1.0",
+  "annotations": [
+    {
+      "document_id": "factoring-written-statement",
+      "source_sha256": "2b9a41fad3976fb9f854b178a67097247c7cc871e88f9b731b58aebea7f71936",
+      "page_number": 1,
+      "image_md5": "a4d7065fa972f804b4006305a23b7035",
+      "image_bbox": [
+        0.049843,
+        312.341003,
+        596.69989,
+        411.399994
+      ],
+      "reason": "Skyline decorativa sulla copertina.",
+      "evidence": "Revisione visiva dei rendering PDF locali, 2026-10-08. Coordinate in punti sulla pagina non ruotata; nessuna trascrizione OCR eseguita.",
+      "regions": [
+        {
+          "bbox": [
+            0.049843,
+            312.341003,
+            596.69989,
+            411.399994
+          ],
+          "role": "decorative",
+          "reason": "Skyline decorativa sulla copertina."
+        }
+      ]
+    },
+    {
+      "document_id": "factoring-written-statement",
+      "source_sha256": "2b9a41fad3976fb9f854b178a67097247c7cc871e88f9b731b58aebea7f71936",
+      "page_number": 1,
+      "image_md5": "49cff78ba7757f838a3a2adf0ecf40f4",
+      "image_bbox": [
+        60.900002,
+        57.75396,
+        208.399994,
+        126.649963
+      ],
+      "reason": "Logo Fife Council.",
+      "evidence": "Revisione visiva dei rendering PDF locali, 2026-10-08. Coordinate in punti sulla pagina non ruotata; nessuna trascrizione OCR eseguita.",
+      "regions": [
+        {
+          "bbox": [
+            60.900002,
+            57.75396,
+            208.399994,
+            126.649963
+          ],
+          "role": "logo",
+          "reason": "Marchio istituzionale, escluso dall'interpretazione."
+        }
+      ]
+    },
+    {
+      "document_id": "factoring-written-statement",
+      "source_sha256": "2b9a41fad3976fb9f854b178a67097247c7cc871e88f9b731b58aebea7f71936",
+      "page_number": 12,
+      "image_md5": "c863e4fef81fcd9b8abea26e343a2e6c",
+      "image_bbox": [
+        56.700001,
+        60.749939,
+        186.449997,
+        125.25
+      ],
+      "reason": "Logo Fife Council.",
+      "evidence": "Revisione visiva dei rendering PDF locali, 2026-10-08. Coordinate in punti sulla pagina non ruotata; nessuna trascrizione OCR eseguita.",
+      "regions": [
+        {
+          "bbox": [
+            56.700001,
+            60.749939,
+            186.449997,
+            125.25
+          ],
+          "role": "logo",
+          "reason": "Marchio istituzionale."
+        }
+      ]
+    },
+    {
+      "document_id": "factoring-written-statement",
+      "source_sha256": "2b9a41fad3976fb9f854b178a67097247c7cc871e88f9b731b58aebea7f71936",
+      "page_number": 12,
+      "image_md5": "765bf857bce2acc16722ee86879fd79e",
+      "image_bbox": [
+        56.700001,
+        340.829956,
+        547.200012,
+        705.329956
+      ],
+      "reason": "Pannello raster informativo sui formati accessibili e Language Lines; il testo nativo sovrastante non lo sostituisce.",
+      "evidence": "Revisione visiva dei rendering PDF locali, 2026-10-08. Coordinate in punti sulla pagina non ruotata; nessuna trascrizione OCR eseguita.",
+      "regions": [
+        {
+          "bbox": [
+            56.700001,
+            340.829956,
+            547.200012,
+            425
+          ],
+          "role": "decorative",
+          "reason": "Skyline sopra il pannello dei contatti."
+        },
+        {
+          "bbox": [
+            56.700001,
+            425,
+            547.200012,
+            705.329956
+          ],
+          "role": "informative_text",
+          "reason": "Formati accessibili e contatti multilingue: OCR obbligatorio; ignorare i pittogrammi senza perdere etichette e numeri."
+        }
+      ]
+    },
+    {
+      "document_id": "housing-repairs",
+      "source_sha256": "20521a6c89168bfcee398c350b9a7367d4f11fd09d42a506c421f478bb0ea63f",
+      "page_number": 1,
+      "image_md5": "038809f22d533d90fb987b5aa7c316c2",
+      "image_bbox": [
+        520.5,
+        163.5,
+        570.75,
+        212.25
+      ],
+      "reason": "Pulsante flottante della chat, elemento dell'interfaccia.",
+      "evidence": "Revisione visiva dei rendering PDF locali, 2026-10-08. Coordinate in punti sulla pagina non ruotata; nessuna trascrizione OCR eseguita.",
+      "regions": [
+        {
+          "bbox": [
+            520.5,
+            163.5,
+            570.75,
+            212.25
+          ],
+          "role": "interface_icon",
+          "reason": "Icona chat: nessun contenuto del servizio da trascrivere."
+        }
+      ]
+    },
+    {
+      "document_id": "housing-repairs",
+      "source_sha256": "20521a6c89168bfcee398c350b9a7367d4f11fd09d42a506c421f478bb0ea63f",
+      "page_number": 2,
+      "image_md5": "038809f22d533d90fb987b5aa7c316c2",
+      "image_bbox": [
+        520.5,
+        163.5,
+        570.75,
+        212.25
+      ],
+      "reason": "Pulsante flottante della chat, elemento dell'interfaccia.",
+      "evidence": "Revisione visiva dei rendering PDF locali, 2026-10-08. Coordinate in punti sulla pagina non ruotata; nessuna trascrizione OCR eseguita.",
+      "regions": [
+        {
+          "bbox": [
+            520.5,
+            163.5,
+            570.75,
+            212.25
+          ],
+          "role": "interface_icon",
+          "reason": "Icona chat: nessun contenuto del servizio da trascrivere."
+        }
+      ]
+    },
+    {
+      "document_id": "housing-repairs",
+      "source_sha256": "20521a6c89168bfcee398c350b9a7367d4f11fd09d42a506c421f478bb0ea63f",
+      "page_number": 3,
+      "image_md5": "038809f22d533d90fb987b5aa7c316c2",
+      "image_bbox": [
+        520.5,
+        163.5,
+        570.75,
+        212.25
+      ],
+      "reason": "Pulsante flottante della chat, elemento dell'interfaccia.",
+      "evidence": "Revisione visiva dei rendering PDF locali, 2026-10-08. Coordinate in punti sulla pagina non ruotata; nessuna trascrizione OCR eseguita.",
+      "regions": [
+        {
+          "bbox": [
+            520.5,
+            163.5,
+            570.75,
+            212.25
+          ],
+          "role": "interface_icon",
+          "reason": "Icona chat: nessun contenuto del servizio da trascrivere."
+        }
+      ]
+    },
+    {
+      "document_id": "housing-repairs",
+      "source_sha256": "20521a6c89168bfcee398c350b9a7367d4f11fd09d42a506c421f478bb0ea63f",
+      "page_number": 3,
+      "image_md5": "f6f51f8c80bbe9ec0f10d38644b71bc0",
+      "image_bbox": [
+        198,
+        258,
+        225,
+        285
+      ],
+      "reason": "Icona del servizio video BSL; didascalia informativa già presente nel testo nativo.",
+      "evidence": "Revisione visiva dei rendering PDF locali, 2026-10-08. Coordinate in punti sulla pagina non ruotata; nessuna trascrizione OCR eseguita.",
+      "regions": [
+        {
+          "bbox": [
+            198,
+            258,
+            225,
+            285
+          ],
+          "role": "interface_icon",
+          "reason": "Pittogramma BSL del player, conservare la didascalia nativa separata."
+        }
+      ]
+    },
+    {
+      "document_id": "phone-contacts",
+      "source_sha256": "c088f248ac3e58cb2a740bd07be78d2f0227c1d9cd3574d8b048a1ef8d28161a",
+      "page_number": 1,
+      "image_md5": "9d91baa046256c191f3dd61116bd2dad",
+      "image_bbox": [
+        20,
+        20,
+        592,
+        771.8671875
+      ],
+      "reason": "Cattura raster: contatti e orari sono informativi, header e footer sono interfaccia.",
+      "evidence": "Revisione visiva dei rendering PDF locali, 2026-10-08. Coordinate in punti sulla pagina non ruotata; nessuna trascrizione OCR eseguita.",
+      "regions": [
+        {
+          "bbox": [
+            20,
+            20,
+            592,
+            90
+          ],
+          "role": "decorative",
+          "reason": "Intestazione del sito, logo, ricerca e navigazione."
+        },
+        {
+          "bbox": [
+            20,
+            90,
+            592,
+            640
+          ],
+          "role": "informative_text",
+          "reason": "Titolo, telefoni, servizi, orari e contatti fuori orario."
+        },
+        {
+          "bbox": [
+            20,
+            640,
+            592,
+            771.8671875
+          ],
+          "role": "footer",
+          "reason": "Footer istituzionale, link legali/social e chat."
+        }
+      ]
+    },
+    {
+      "document_id": "phone-contacts",
+      "source_sha256": "c088f248ac3e58cb2a740bd07be78d2f0227c1d9cd3574d8b048a1ef8d28161a",
+      "page_number": 2,
+      "image_md5": "7cded0e752f6d8a9770d4eac298fc091",
+      "image_bbox": [
+        20,
+        20,
+        592,
+        79.2109375
+      ],
+      "reason": "Pagina raster contenente esclusivamente footer.",
+      "evidence": "Revisione visiva dei rendering PDF locali, 2026-10-08. Coordinate in punti sulla pagina non ruotata; nessuna trascrizione OCR eseguita.",
+      "regions": [
+        {
+          "bbox": [
+            20,
+            20,
+            592,
+            79.2109375
+          ],
+          "role": "footer",
+          "reason": "Link legali/accessibilità, social e chat; nessuna informazione operativa."
+        }
+      ]
+    },
+    {
+      "document_id": "dunfermline-recycling",
+      "source_sha256": "70dd418f539a5626100ad10a00df80d06282e553d92f378429fb3d94bfad3942",
+      "page_number": 1,
+      "image_md5": "c88cadf3b7858046a3f0981a3e6c006d",
+      "image_bbox": [
+        20,
+        20,
+        592,
+        771.8671875
+      ],
+      "reason": "Cattura raster con indirizzo, orari, prenotazione e prima parte della tabella dei materiali accettati.",
+      "evidence": "Revisione visiva dei rendering PDF locali, 2026-10-08. Coordinate in punti sulla pagina non ruotata; nessuna trascrizione OCR eseguita.",
+      "regions": [
+        {
+          "bbox": [
+            20,
+            20,
+            592,
+            90
+          ],
+          "role": "decorative",
+          "reason": "Intestazione, ricerca e navigazione del sito."
+        },
+        {
+          "bbox": [
+            20,
+            90,
+            592,
+            350
+          ],
+          "role": "informative_text",
+          "reason": "Titolo, posizione, orari, prenotazione e titolo della tabella."
+        },
+        {
+          "bbox": [
+            20,
+            350,
+            592,
+            771.8671875
+          ],
+          "role": "table",
+          "reason": "Tabella materiali accettati; prosegue nella pagina 2."
+        }
+      ]
+    },
+    {
+      "document_id": "dunfermline-recycling",
+      "source_sha256": "70dd418f539a5626100ad10a00df80d06282e553d92f378429fb3d94bfad3942",
+      "page_number": 2,
+      "image_md5": "78b50cd61592c7957ebdd46e07140f40",
+      "image_bbox": [
+        20,
+        20,
+        592,
+        771.8671875
+      ],
+      "reason": "Cattura raster con continuazione tabella, indicazioni, tabella materiali non accettati e note.",
+      "evidence": "Revisione visiva dei rendering PDF locali, 2026-10-08. Coordinate in punti sulla pagina non ruotata; nessuna trascrizione OCR eseguita.",
+      "regions": [
+        {
+          "bbox": [
+            20,
+            20,
+            592,
+            374
+          ],
+          "role": "table",
+          "reason": "Continuazione dei materiali accettati da pagina 1."
+        },
+        {
+          "bbox": [
+            20,
+            374,
+            592,
+            515
+          ],
+          "role": "informative_text",
+          "reason": "Indicazioni e titolo dei materiali non accettati."
+        },
+        {
+          "bbox": [
+            20,
+            515,
+            592,
+            715
+          ],
+          "role": "table",
+          "reason": "Tabella dei materiali non accettati."
+        },
+        {
+          "bbox": [
+            20,
+            715,
+            592,
+            771.8671875
+          ],
+          "role": "informative_text",
+          "reason": "Note e condizioni sotto la tabella."
+        }
+      ]
+    },
+    {
+      "document_id": "dunfermline-recycling",
+      "source_sha256": "70dd418f539a5626100ad10a00df80d06282e553d92f378429fb3d94bfad3942",
+      "page_number": 3,
+      "image_md5": "4ed82564c2db023788242a2f744981a3",
+      "image_bbox": [
+        20,
+        20,
+        592,
+        771.8671875
+      ],
+      "reason": "Cattura raster con tabella dei veicoli, istruzioni e footer.",
+      "evidence": "Revisione visiva dei rendering PDF locali, 2026-10-08. Coordinate in punti sulla pagina non ruotata; nessuna trascrizione OCR eseguita.",
+      "regions": [
+        {
+          "bbox": [
+            20,
+            20,
+            592,
+            140
+          ],
+          "role": "informative_text",
+          "reason": "Titolo e introduzione alla guida per veicoli."
+        },
+        {
+          "bbox": [
+            20,
+            140,
+            592,
+            515
+          ],
+          "role": "table",
+          "reason": "Tabella veicoli, condizioni di accesso e prenotazione."
+        },
+        {
+          "bbox": [
+            20,
+            515,
+            592,
+            620
+          ],
+          "role": "informative_text",
+          "reason": "Guida pedoni/ciclisti e link di prenotazione/cancellazione."
+        },
+        {
+          "bbox": [
+            20,
+            620,
+            592,
+            771.8671875
+          ],
+          "role": "footer",
+          "reason": "Footer istituzionale e interfaccia."
+        }
+      ]
+    },
+    {
+      "document_id": "dunfermline-recycling",
+      "source_sha256": "70dd418f539a5626100ad10a00df80d06282e553d92f378429fb3d94bfad3942",
+      "page_number": 4,
+      "image_md5": "c2a0aa1740a9e371381d6a60f22668b6",
+      "image_bbox": [
+        20,
+        20,
+        592,
+        59.1015625
+      ],
+      "reason": "Pagina raster con soli link di footer.",
+      "evidence": "Revisione visiva dei rendering PDF locali, 2026-10-08. Coordinate in punti sulla pagina non ruotata; nessuna trascrizione OCR eseguita.",
+      "regions": [
+        {
+          "bbox": [
+            20,
+            20,
+            592,
+            59.1015625
+          ],
+          "role": "footer",
+          "reason": "Footer legale e chat, esclusi con motivazione esplicita."
+        }
+      ]
+    }
+  ]
+}

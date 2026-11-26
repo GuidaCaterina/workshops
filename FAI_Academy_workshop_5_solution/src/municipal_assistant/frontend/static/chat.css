@@ -1,0 +1,39 @@
+:root { color-scheme: light; font-family: Arial, sans-serif; color: #102f59; background: #fffefa; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1448px; height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+header { flex-shrink: 0; text-align: center; padding: 16px 16px 28px; }
+.crest { --scale: .8; width: calc(140px * var(--scale)); height: calc(195px * var(--scale)); margin: auto; background: url('/crest.png') center / contain no-repeat; }
+h1 { font: normal clamp(26px, 3.1vw, 40px) Georgia, serif; margin: 10px 0 8px; }
+header p { margin: 0; font-size: 16px; text-transform: uppercase; letter-spacing: 6px; }
+main { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 36px 24px; }
+.message { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 28px; }
+.avatar { display: flex; align-items: center; flex-shrink: 0; width: 64px; height: 64px; border-radius: 50%; background: #f3f0e8; }
+.avatar .crest { --scale: .29; }
+.bubble { max-width: min(80%, 900px); border-radius: 20px; padding: 22px 28px; background: #f3f0e8; font-size: clamp(17px, 2vw, 25px); line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.user { justify-content: flex-end; }
+.user .bubble { color: white; background: #13345e; }
+footer { flex-shrink: 0; padding: 0 28px 24px; }
+#status { min-height: 22px; margin: 0 12px 8px; font-size: 15px; }
+#status.error { color: #9e2929; }
+form { display: flex; align-items: center; gap: 12px; border: 1.5px solid #183f73; border-radius: 48px; padding: 10px 12px 10px 28px; }
+textarea { flex: 1; min-width: 0; resize: none; border: none; outline: none; background: transparent; color: inherit; font: inherit; font-size: clamp(17px, 2vw, 24px); line-height: 1.4; max-height: 140px; padding: 8px 0; }
+textarea::placeholder { color: #48628c; opacity: 1; }
+form:focus-within { outline: 2px solid #b4954d; outline-offset: 3px; }
+button { flex-shrink: 0; width: 58px; height: 58px; border: none; border-radius: 50%; background: #13345e; color: white; font-size: 43px; cursor: pointer; }
+button:disabled { opacity: .5; cursor: wait; }
+button:focus-visible { outline: 3px solid #b4954d; outline-offset: 3px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 600px), (max-height: 650px) {
+  header { padding: 12px 12px 18px; }
+  header .crest { --scale: .4; }
+  h1 { margin: 6px 0; }
+  header p { font-size: 12px; letter-spacing: 4px; }
+  main { padding: 8px 16px 16px; }
+  .message { gap: 10px; margin-bottom: 20px; }
+  .avatar { width: 42px; height: 42px; }
+  .avatar .crest { --scale: .2; }
+  .bubble { padding: 14px 16px; }
+  footer { padding: 0 14px 14px; }
+  form { padding: 6px 8px 6px 18px; }
+  button { width: 44px; height: 44px; font-size: 33px; }
+}

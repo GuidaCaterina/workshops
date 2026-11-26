@@ -1,0 +1,30 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Secrets and environment variables
+.env
+
+# Runtime records may contain residents' questions and model output
+diagnostics/
+evaluation-results/
+
+# Test and tool caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Temporary office-document lock files
+~$*
+
+# Private workshop working documents
+Workshop_2_Detailed_Description.md
+Workshop_2_Detailed_Description.odt
+materiale/

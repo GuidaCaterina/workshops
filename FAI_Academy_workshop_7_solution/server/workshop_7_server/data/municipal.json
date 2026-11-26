@@ -1,0 +1,220 @@
+{
+  "as_of": "2026-11-27T09:00:00+01:00",
+  "cases": [
+    {
+      "reference": "HOU-218",
+      "service": "repairs",
+      "address_id": "ADR-014",
+      "address": "14 Cedar Lane",
+      "area": "North Valley",
+      "status": "open",
+      "summary": "Radiator valve repair; resident reports a missed visit.",
+      "reported_on": "2026-11-23",
+      "event_date": "2026-11-26"
+    },
+    {
+      "reference": "HOU-219",
+      "service": "repairs",
+      "address_id": "ADR-015",
+      "address": "15 Cedar Lane",
+      "area": "North Valley",
+      "status": "awaiting_work",
+      "summary": "Damp patch inspected; follow-up work pending.",
+      "reported_on": "2026-11-20",
+      "event_date": "2026-11-25"
+    },
+    {
+      "reference": "HOU-220",
+      "service": "repairs",
+      "address_id": "ADR-016",
+      "address": "8 Market Street",
+      "area": "Central",
+      "status": "closed",
+      "summary": "Kitchen cupboard hinge replacement.",
+      "reported_on": "2026-11-19",
+      "event_date": "2026-11-24"
+    },
+    {
+      "reference": "HOU-503",
+      "service": "repairs",
+      "address_id": "ADR-099",
+      "address": "3 Summit Road",
+      "area": "East Ridge",
+      "status": "open",
+      "summary": "Window latch repair; visit record needs checking.",
+      "reported_on": "2026-11-22",
+      "event_date": "2026-11-26"
+    },
+    {
+      "reference": "WST-310",
+      "service": "waste",
+      "address_id": "ADR-014",
+      "address": "14 Cedar Lane",
+      "area": "North Valley",
+      "status": "open",
+      "summary": "Recycling collection enquiry.",
+      "reported_on": "2026-11-26",
+      "event_date": "2026-11-26"
+    },
+    {
+      "reference": "WST-311",
+      "service": "waste",
+      "address_id": "ADR-016",
+      "address": "8 Market Street",
+      "area": "Central",
+      "status": "open",
+      "summary": "Resident says the recycling bin was not emptied.",
+      "reported_on": "2026-11-26",
+      "event_date": "2026-11-26"
+    },
+    {
+      "reference": "WST-312",
+      "service": "waste",
+      "address_id": "ADR-099",
+      "address": "3 Summit Road",
+      "area": "East Ridge",
+      "status": "open",
+      "summary": "Collection outcome needs checking.",
+      "reported_on": "2026-11-26",
+      "event_date": "2026-11-26"
+    },
+    {
+      "reference": "WST-313",
+      "service": "waste",
+      "address_id": "ADR-017",
+      "address": "9 Market Street",
+      "area": "Central",
+      "status": "open",
+      "summary": "Enquiry about a collection with no corresponding record.",
+      "reported_on": "2026-11-25",
+      "event_date": "2026-11-25"
+    },
+    {
+      "reference": "WST-314",
+      "service": "waste",
+      "address_id": "ADR-098",
+      "address": "5 Summit Road",
+      "area": "East Ridge",
+      "status": "open",
+      "summary": "Recycling collection enquiry; local notices may be unavailable.",
+      "reported_on": "2026-11-26",
+      "event_date": "2026-11-26"
+    }
+  ],
+  "visits": {
+    "HOU-218": {
+      "visits": [
+        {
+          "id": "VIS-218-A",
+          "scheduled_for": "2026-11-26T10:00:00+01:00",
+          "status": "cancelled",
+          "completed_at": null,
+          "outcome": null,
+          "note": "Vehicle unavailable. No visit took place."
+        }
+      ],
+      "replacement_visit": null
+    },
+    "HOU-219": {
+      "visits": [
+        {
+          "id": "VIS-219-A",
+          "scheduled_for": "2026-11-25T11:00:00+01:00",
+          "status": "completed",
+          "completed_at": "2026-11-25T11:35:00+01:00",
+          "outcome": "inspection_only",
+          "note": "Inspection completed; remedial work remains outstanding."
+        }
+      ],
+      "replacement_visit": null
+    },
+    "HOU-220": {
+      "visits": [
+        {
+          "id": "VIS-220-A",
+          "scheduled_for": "2026-11-24T14:00:00+01:00",
+          "status": "completed",
+          "completed_at": "2026-11-24T14:40:00+01:00",
+          "outcome": "repair_completed",
+          "note": "Hinge replaced and work completion recorded."
+        }
+      ],
+      "replacement_visit": null
+    }
+  },
+  "collections": [
+    {
+      "id": "COL-014-1126",
+      "address_id": "ADR-014",
+      "date": "2026-11-26",
+      "stream": "recycling",
+      "status": "not_completed",
+      "note": "Vehicle could not access the route; see applicable service notices."
+    },
+    {
+      "id": "COL-016-1126",
+      "address_id": "ADR-016",
+      "date": "2026-11-26",
+      "stream": "recycling",
+      "status": "completed",
+      "note": "Crew recorded completion. This does not independently resolve a resident's contrary report."
+    },
+    {
+      "id": "COL-098-1126",
+      "address_id": "ADR-098",
+      "date": "2026-11-26",
+      "stream": "recycling",
+      "status": "completed",
+      "note": "Crew recorded completion."
+    }
+  ],
+  "notices": [
+    {
+      "id": "NOT-101",
+      "service": "waste",
+      "area": "North Valley",
+      "valid_from": "2026-11-26",
+      "valid_to": "2026-11-27",
+      "summary": "Recycling route disrupted by a temporary road obstruction.",
+      "recovery_date": "2026-11-28",
+      "recovery_confirmed": false
+    },
+    {
+      "id": "NOT-102",
+      "service": "waste",
+      "area": "Central",
+      "valid_from": "2026-11-19",
+      "valid_to": "2026-11-20",
+      "summary": "Earlier recycling disruption, now outside its effective dates.",
+      "recovery_date": "2026-11-21",
+      "recovery_confirmed": true
+    }
+  ],
+  "rules": {
+    "repairs": {
+      "service": "repairs",
+      "version": "pilot-2026-11-27",
+      "rules": [
+        "This read-only integration pilot does not book visits, close cases or authorise work.",
+        "A scheduled visit is not evidence of attendance. A completed inspection is not evidence of completed repairs.",
+        "If a visit was cancelled and no replacement is recorded, propose that the employee contact Housing Repairs to arrange follow-up. Do not invent a replacement date.",
+        "If inspection is complete but work remains outstanding, explain that distinction and propose that the employee check the work schedule.",
+        "A missing or unavailable record cannot establish that work did or did not happen.",
+        "Escalate conflicting records or an unverified outcome to the employee. Do not resolve contradictions by guessing."
+      ]
+    },
+    "waste": {
+      "service": "waste",
+      "version": "pilot-2026-11-27",
+      "rules": [
+        "This read-only integration pilot does not file reports, arrange collections or close cases.",
+        "Use the address and collection date from the resident or case record. Do not substitute another address or date.",
+        "A notice applies only to its named service, area and effective dates. An empty notice list is not proof that collection occurred.",
+        "A planned recovery date is not a guaranteed booking or proof of recovery.",
+        "If a crew records completion but the resident disagrees, preserve both accounts and propose that the employee ask Waste Services to investigate.",
+        "No collection record means no outcome is recorded in this snapshot, not that collection was cancelled.",
+        "If required collection records are unavailable, state that the outcome could not be verified. An unavailable notice alone does not invalidate an independently verified collection record."
+      ]
+    }
+  }
+}

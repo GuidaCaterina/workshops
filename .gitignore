@@ -1,0 +1,36 @@
+# File temporanei
+tmp/
+*.tmp
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Ambienti virtuali
+.venv/
+venv/
+env/
+
+# Credenziali
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Node.js
+node_modules/
+
+# IDE
+.vscode/
+.idea/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+/theory_lessons/

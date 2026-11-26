@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Principality of Latentia — Chat Assistant</title>
+  <link rel="stylesheet" href="/chat.css">
+  <script src="/chat.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="crest" role="img" aria-label="Latentia crest"></div>
+    <h1>Principality of Latentia</h1>
+    <p>Chat Assistant</p>
+  </header>
+  <main id="transcript" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
+    <div class="message assistant">
+      <div class="avatar" aria-hidden="true"><div class="crest"></div></div>
+      <div class="bubble">Welcome to Latentia. How can I help you today?</div>
+    </div>
+  </main>
+  <footer>
+    <p id="status" role="status"></p>
+    <form id="composer">
+      <label class="visually-hidden" for="message">Message to the Latentia assistant</label>
+      <textarea id="message" rows="1" placeholder="Ask the Latentia assistant..." required></textarea>
+      <button type="submit" aria-label="Send message"><span aria-hidden="true">↑</span></button>
+    </form>
+  </footer>
+</body>
+</html>
