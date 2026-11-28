@@ -1,0 +1,12 @@
+# Local secrets (only .env.example is versioned)
+.env
+
+# Uploaded Policy documents, Qdrant index and event log
+/data/
+
+# Python
+__pycache__/
+*.py[oc]
+.venv/
+.pytest_cache/
+.ruff_cache/
