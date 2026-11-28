@@ -1,0 +1,29 @@
+[
+  {
+    "case_reference": "HOU-DUMMY-001",
+    "title": "Cold living-room radiator",
+    "status": "repair_pending",
+    "report": "The Resident reports that the living-room radiator is cold.",
+    "observations": [
+      "An inspection took place. The repair has not been completed."
+    ],
+    "appointment_date": null,
+    "follow_ups": []
+  },
+  {
+    "case_reference": "HOU-DUMMY-002",
+    "title": "Leaking kitchen tap",
+    "status": "reported",
+    "report": "The Resident reports a leaking kitchen tap.",
+    "observations": [],
+    "appointment_date": null,
+    "follow_ups": [
+      {
+        "follow_up_id": "78bff3e5-cc9f-4d2a-8b77-faa4dba0e877",
+        "case_reference": "HOU-DUMMY-002",
+        "note": "The Resident reports that the tap is still leaking.",
+        "created_at": "2026-11-27T09:00:00Z"
+      }
+    ]
+  }
+]
