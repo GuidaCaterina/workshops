@@ -57,6 +57,14 @@ class Settings:
             EMBEDDING_MODEL=self.embedding_model,
         )
 
+    def require_embeddings(self) -> None:
+        """Fail early, naming every missing embedding setting."""
+        _require(
+            EMBEDDING_BASE_URL=self.embedding_base_url,
+            OPENAI_API_KEY=self.openai_api_key,
+            EMBEDDING_MODEL=self.embedding_model,
+        )
+
     def require_case_service(self) -> None:
         """Fail early, naming every missing Case service setting."""
         _require(
