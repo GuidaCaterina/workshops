@@ -2,187 +2,128 @@
 
 ## Sintesi
 
-Creare un nuovo progetto autonomo, `FAI_Academy_workshop_8_solution`, che permetta al personale di consultare documenti comunali, verificare casi di riparazione e proporre registrazioni soggette a conferma.
+Costruire nella cartella `FAI_Academy_workshop_8_solution` un’app che aiuti il personale dello sportello a consultare documenti comunali, verificare casi di riparazione e registrare segnalazioni e note solo dopo conferma.
 
-Il piano procede per strati: prima il servizio casi di prova, poi documenti e ricerca, quindi consultazione e scritture controllate, infine API, GUI, Docker ARM64 e prove di accettazione. Ogni fase aggiunge capacità a una versione già avviabile.
+Il piano procede per strati: prima il servizio casi di prova, poi documenti e ricerca, quindi l’agente con consultazione dei casi e scritture controllate, poi i test di accettazione con il judge, il pacchetto Docker ARM64 con vLLM e, per ultima, la pagina web. Ogni fase aggiunge capacità a una versione già avviabile.
 
-Le scelte qui fissate seguono la richiesta: **GUI web minima**, **riuso esteso ma mirato** del codice dei workshop e solo i controlli e test chiesti dalla traccia. Requisiti e controlli tecnici derivano dalle email e dal [PDF della consegna](C:/Users/catg2/Desktop/LATENTIA-DELIVERY-PACK.pdf).
+Principi fissati:
+
+- **Riuso massimo dei workshop precedenti**, adattati alle richieste del Workshop 8. Si copiano e adattano le parti utili riportandone la provenienza; i workshop precedenti restano intatti.
+- **Nessuna complessità non richiesta** dalla traccia (email e [PDF della consegna](../LATENTIA-DELIVERY-PACK.pdf)).
+- **Struttura e regole dei Workshop 1–6** per il progetto: `uv`, `src/municipal_assistant/`, `config.py`, prompt in file di testo, pytest/ruff/ty, marker `live`.
+
+Termini del dominio: [GLOSSARY.md](../../GLOSSARY.md). Decisioni architetturali: [docs/adr/](../../docs/adr/).
 
 ## Architettura prevista
 
-Un’unica applicazione Python contiene componenti separati per:
+Un’unica applicazione Python (FastAPI) con componenti separati:
 
-- **Ingestion documenti**: ricezione del PDF, estrazione del testo nativo o tramite OCR, suddivisione in porzioni citabili e creazione degli embeddings.
-- **Indice e RAG**: archivio vettoriale locale, ricerca dei passaggi pertinenti, preparazione della risposta e delle citazioni.
-- **Agente**: un solo agente coordina ricerca documentale e consultazione dei casi tramite strumenti. Non si introduce un sistema multi-agente.
-- **Servizio casi dummy**: API locale separata che simula il servizio ospitato e permette di verificare le scritture.
-- **API e interfaccia web**: endpoint HTTP richiesti e pagina semplice per caricare PDF e conversare, incluse conferma e annullamento.
-- **Configurazione e prove**: URL e token esterni configurabili, un comando per la suite richiesta e raccolta dei risultati.
-- **Valutazione dei test**: il test runner usa un LLM judge per valutare offline gli output della suite secondo la rubrica della Fase 8. Il judge non fa parte dell’assistente e non interviene nelle conversazioni con il personale.
+- **Ingestion documenti**: ricezione del PDF, estrazione del testo nativo o tramite OCR, chunk con documento e pagina, embeddings (dal Workshop 5).
+- **Indice e ricerca**: Qdrant locale, ricerca dei chunk pertinenti e validazione delle citazioni (dal Workshop 6, senza reranker).
+- **Agente unico**: costruito con la libreria `openai-agents` come nel Workshop 7. Ha tre gruppi di strumenti: ricerca nei documenti, lettura dei casi, preparazione delle proposte di scrittura. Nessun sistema multi-agente ([ADR 0001](../../docs/adr/0001-agent-on-openai-agents-sdk.md)).
+- **Servizio casi dummy**: processo separato, nato dal server FastAPI del Workshop 7 e riscritto secondo il contratto del PDF.
+- **API**: `GET /health`, `POST /documents`, `POST /chat` (solo `reply` e `citations`), con cookie di sessione.
+- **Registro eventi**: file JSONL locale come nel Workshop 7 (`DATA_DIR/events.jsonl`), con strumenti chiamati, chunk passati all’agente, record letti, errori e tempi. Phoenix non si usa; eventualmente lo si valuta a fine progetto.
+- **Test di accettazione e judge**: un comando esegue sette casi HTTP; poi un LLM judge su provider esterno (OpenRouter) valuta risposta e citazioni usando i chunk letti dal registro eventi ([ADR 0002](../../docs/adr/0002-judge-on-external-provider.md)).
+- **Pagina web** (ultima fase): chat dei Workshop 4–6 servita da FastAPI.
 
-L’upload di un documento deve produrre un documento interrogabile **prima** di rispondere `ready`. Le sessioni di chat usano un cookie con identificativo casuale; messaggi e proposta in attesa vengono conservati sul server per la durata dell’esecuzione. Qdrant usa un percorso locale su disco, scelta che può mantenere l’indice dopo il riavvio; questa persistenza non è un gate della traccia. L’indice non è precompilato: viene creato durante l’esecuzione a partire dai PDF caricati.
+L’upload di un documento produce un documento interrogabile **prima** di rispondere `ready`. L’indice non è precompilato: nasce a runtime dai PDF caricati. Le sessioni di chat usano un cookie con identificativo casuale; cronologia e proposta in attesa restano in memoria sul server.
 
 ### Riuso dai workshop
 
-- Dal **Workshop 5** riutilizzare la pipeline documentale di estrazione, OCR, normalizzazione, chunking e provenienza. I moduli da esaminare per primi sono [ingestion](</home/catg/projects/workshops/FAI_Academy_workshop_5_solution/src/municipal_assistant/ingestion>) e la [GUI web esistente](</home/catg/projects/workshops/FAI_Academy_workshop_5_solution/src/municipal_assistant/frontend>). La pipeline attuale è organizzata attorno a un corpus e a un manifest: va adattata affinché elabori un singolo PDF caricato a runtime. Non si trasferiscono tutte le fasi di governance del corpus, i report estesi e i comandi CLI se non servono ai requisiti.
-- Dal **Workshop 6** riutilizzare la ricerca vettoriale, il flusso RAG, la gestione del contesto e la validazione delle citazioni. I riferimenti principali sono [rag.py](</home/catg/projects/workshops/FAI_Academy_workshop_6_solution/src/municipal_assistant/rag.py>), [citations.py](</home/catg/projects/workshops/FAI_Academy_workshop_6_solution/src/municipal_assistant/citations.py>) e il codice di retrieval. Si adatta l’indicizzazione perché ogni nuovo upload aggiunga i propri chunk e metadati all’indice vuoto. Si riutilizza un solo modello di embedding configurabile; non si portano le comparazioni fra modelli né il reranker, che la consegna non richiede.
-- Dal **Workshop 7** riutilizzare il modello mentale di strumenti per chiamare API, distinguere osservazioni da conclusioni e registrare le chiamate utili alla diagnosi. Il riferimento è [municipal_tools.py](</home/catg/projects/workshops/FAI_Academy_workshop_7_solution/solution/municipal_tools.py>). Gli endpoint e i dati del Workshop 7 sono diversi: le funzioni vanno adattate al contratto del Workshop 8, non collegate al server precedente.
-- Dai workshop su chatbot e conversazioni riprendere i principi di contesto e prompt; non riutilizzare schemi di triage o categorie amministrative non richiesti in questa traccia.
-
-Il codice dei workshop precedenti rimane intatto. Nel nuovo progetto si copiano e adattano solo le parti utili, riportandone la provenienza nella documentazione.
+| Workshop | Che cosa contiene | Che cosa riusiamo |
+| --- | --- | --- |
+| 1–6 | Un unico progetto cresciuto a ogni workshop: chatbot, memoria della conversazione, triage, lettura dei PDF, ricerca con citazioni | Struttura del progetto, `config.py`, caricamento dei prompt, memoria della conversazione, organizzazione dei test, chat web statica |
+| 5 | Pipeline di preparazione dei PDF: estrazione nativa, routing OCR, OCR, tabelle, normalizzazione, chunking con provenienza | Gli stessi passaggi, con un nuovo punto di ingresso per un PDF caricato via HTTP; non si portano deduplicazione, confronti di corpus, baseline di qualità, export governato |
+| 6 | Embeddings, Qdrant, ricerca, citazioni, reranker | Embeddings, Qdrant, ricerca, preparazione del contesto, validazione delle citazioni, regole del prompt RAG; non il reranker né il flusso `rag_turn` |
+| 7 | Agente con strumenti (`openai-agents`) e server FastAPI finto di sola lettura | Agente singolo con limite di turni, struttura degli strumenti, gestione degli errori, registro JSONL, server e test HTTP come base del dummy; non il coordinatore con specialisti |
 
 ## Fasi di implementazione
 
-### Fase 0 — Progetto, configurazione e verifica della piattaforma
+Ogni fase ha un file di dettaglio in [fasi/](fasi/) e corrisponde a **un ticket**. Una fase è finita quando i suoi test automatici leggeri passano e `/code-review` non segnala problemi.
 
-1. Creare la nuova cartella del Workshop 8, un package Python, un entry point e la configurazione d’esempio.
-2. Definire impostazioni per:
-   - URL e token del servizio casi;
-   - endpoint e nome del modello di generazione;
-   - endpoint e nome del modello di embedding;
-   - endpoint e nome del modello usato dal LLM judge dal test runner;
-   - percorso persistente dell’indice vettoriale e dei documenti caricati.
-3. Non includere token reali in prompt, codice, browser o immagine Docker. Il token del servizio ospitato verrà inserito nella configurazione dell’ambiente il giorno della prova.
-4. Usare **FastAPI** per i tre endpoint richiesti, l’upload multipart e la gestione dei cookie; aggiungere solo la rotta `POST /session/reset` necessaria al pulsante “Nuova chat”. Usare un client compatibile con l’API OpenAI per collegarsi agli endpoint vLLM configurabili.
-5. Fissare le dipendenze e verificare presto che OCR, libreria PDF, client vettoriale e client modello siano installabili nel target ARM64.
+| Fase | Contenuto | Dettaglio |
+| --- | --- | --- |
+| 0 | Basi del progetto, configurazione, `GET /health` | [plan_fase_0.md](fasi/plan_fase_0.md) |
+| 1 | Servizio casi dummy dal server del Workshop 7, secondo il PDF | [plan_fase_1.md](fasi/plan_fase_1.md) |
+| 2 | Upload, estrazione, OCR e indicizzazione dei PDF (`POST /documents`) | [plan_fase_2.md](fasi/plan_fase_2.md) |
+| 3 | Agente con ricerca nei documenti, `POST /chat`, cookie, registro eventi | [plan_fase_3.md](fasi/plan_fase_3.md) |
+| 4 | L’agente legge i casi; ispezione ≠ riparazione completata | [plan_fase_4.md](fasi/plan_fase_4.md) |
+| 5 | Proposta, conferma, annullamento e scrittura | [plan_fase_5.md](fasi/plan_fase_5.md) |
+| 6 | Sette test di accettazione, judge, report e gate | [plan_fase_6.md](fasi/plan_fase_6.md) |
+| 7 | Docker ARM64, vLLM, smoke check e due slide | [plan_fase_7.md](fasi/plan_fase_7.md) |
+| 8 | Pagina web (ultima per importanza) | [plan_fase_8.md](fasi/plan_fase_8.md) |
 
-**Risultato della fase:** progetto avviabile e configurabile, senza ancora funzionalità conversazionali.
+### Fase 0 — Basi del progetto
+
+Progetto `uv` con la struttura dei Workshop 1–6, FastAPI, configurazione d’esempio senza segreti (`WORKSHOP_API_URL`, `WORKSHOP_API_TOKEN` dal PDF; `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `MODEL_NAME` dai workshop; `EMBEDDING_*`, `DATA_DIR`, `QDRANT_PATH`, `JUDGE_*`). `GET /health` risponde 200.
 
 ### Fase 1 — Servizio casi dummy
 
-1. Costruire un processo API locale separato dall’app, con le rotte del contratto:
-   - `GET /cases`
-   - `GET /cases/{case_reference}`
-   - `POST /cases`
-   - `POST /cases/{case_reference}/follow-ups`
-2. Popolarlo con casi sintetici, incluso almeno un caso in cui è stata registrata un’ispezione ma non il completamento della riparazione.
-3. Implementare le richieste di scrittura con i campi e i limiti del contratto: titolo e rapporto per un nuovo caso; testo della nota per un follow-up. Il servizio assegna il riferimento al nuovo caso.
-4. Proteggere tutte le richieste al servizio, letture incluse, con token Bearer e impostare URL e token del client tramite configurazione.
-5. Prevedere un modo semplice e controllabile per simulare il 503. Conservare i dati in memoria per la durata del servizio: il contratto permette questa soluzione se i test possono rileggere le scritture.
-6. Verificare manualmente le quattro operazioni e che l’elenco o il dettaglio mostrino una scrittura confermata.
+Copia del server FastAPI del Workshop 7, riscritto sulle quattro rotte del contratto (`GET /cases`, `GET /cases/{case_reference}`, `POST /cases`, `POST /cases/{case_reference}/follow-ups`), con token Bearer, limiti dei campi, errori 401/404/422/503, interruttore per il 503 e dati sintetici ripristinabili: almeno un’ispezione senza riparazione completata e un caso con una nota salvata. Dati in memoria.
 
-**Risultato della fase:** servizio sostitutivo pronto per lo sviluppo, indipendente dall’assistente.
+### Fase 2 — Upload e indicizzazione dei PDF
 
-### Fase 2 — Upload, estrazione e indicizzazione dei PDF
+Pipeline del Workshop 5 adattata a un PDF alla volta: testo nativo o OCR pagina per pagina (PDF nativi, scansionati e misti), chunk con `document_id` e pagina, embeddings e Qdrant come nel Workshop 6. `POST /documents` risponde `201` con `status: "ready"` solo a indicizzazione completata; in caso di errore il documento non è pronto.
 
-1. Adattare il percorso di ingestion del Workshop 5 a un file alla volta, caricato tramite HTTP:
-   - controllare che il file sia un PDF leggibile;
-   - estrarre testo e numeri di pagina dai PDF nativi;
-   - usare OCR per le pagine scannerizzate;
-   - mantenere il collegamento fra testo, documento e pagina;
-   - produrre chunk con provenienza;
-   - generare embeddings tramite il modello configurato;
-   - salvare vettori e metadati nell’indice locale.
-2. Usare il client Qdrant locale e la logica di ricerca del Workshop 6, con una sola collezione e un modello di embedding.
-3. Assegnare a ogni upload un `document_id` e registrare tale ID nei metadati dei chunk, insieme alla pagina. L’identificativo e la pagina devono poter essere restituiti nella citazione HTTP.
-4. Fare in modo che `/documents` restituisca `201` e `status: "ready"` solo dopo aver completato l’indicizzazione. Se estrazione o embedding falliscono, non dichiarare il documento pronto.
-5. Avviare l’app senza documenti e senza vettori: l’upload deve essere sufficiente a rendere interrogabile un PDF non incluso in precedenza. Non usare un indice precompilato come condizione per il funzionamento.
+### Fase 3 — Agente con ricerca nei documenti e chat
 
-**Risultato della fase:** un PDF appena caricato è ricercabile e le fonti recuperate conservano documento e pagine.
+Agente unico (Workshop 7) con lo strumento `search_policies`, che usa la ricerca del Workshop 6. L’agente compone la query tenendo conto della conversazione. Citazioni validate dall’app contro i chunk restituiti nel turno; senza evidenza, risposta prudente e `citations: []`. `POST /chat` con cookie di sessione e memoria della conversazione in memoria. Il registro eventi salva i chunk di ogni turno, collegati a sessione e turno.
 
-### Fase 3 — Domande documentali e citazioni (RAG)
+### Fase 4 — Consultazione dei casi
 
-1. Adattare il flusso del Workshop 6: domanda, embedding, retrieval, costruzione del contesto, generazione e validazione delle fonti.
-2. Limitare il contesto ai chunk effettivamente recuperati e usare la conversazione per risolvere riferimenti ai messaggi precedenti, senza trattare risposte passate dell’assistente come fonti ufficiali.
-3. Consentire affermazioni sulle policy solo quando sostenute dai chunk trovati. Restituire le citazioni come coppie `document_id`/pagina; non accettare citazioni inventate o appartenenti a chunk non forniti al modello. Conservare per la valutazione interna i chunk effettivamente passati al modello, senza aggiungerli alla risposta pubblica.
-4. Se non ci sono evidenze sufficienti, rispondere che l’informazione non è verificabile nei documenti disponibili e restituire `citations: []`.
-5. Attivare `POST /chat` con il RAG e il cookie di sessione necessario al smoke check; verificare sia il rifiuto prudente senza fonti sia la citazione corretta dopo l’upload.
+Strumenti di lettura (elenco e dettaglio) adattati da `municipal_tools.py` del Workshop 7. L’agente scopre i riferimenti dall’elenco, chiede chiarimenti se il caso non è identificabile, distingue fatti registrati, indicazioni delle policy e informazioni mancanti, e non tratta un’ispezione come riparazione completata. 404, 503, timeout ed errori di rete diventano esiti distinti; 503, timeout ed errore di rete vengono tutti riferiti come “non ho potuto verificare”.
 
-**Risultato della fase:** il percorso documentale funziona tramite `POST /chat`, mantiene la sessione con cookie e non promette informazioni che i PDF non supportano. La Fase 6 completerà il contratto HTTP e la GUI.
+### Fase 5 — Proposta, conferma e scrittura
 
-### Fase 4 — Agente e consultazione dei casi
+L’agente prepara una proposta strutturata (nuovo caso o nota) senza scrivere. L’app la conserva nella sessione e riconosce `confirm` e `cancel` in modo deterministico: su `confirm` invia una sola scrittura con i dati esatti della proposta e restituisce il riferimento o l’ID; su `cancel` non chiama il servizio. Nessun nuovo tentativo automatico dopo un timeout: si rileggono i dati.
 
-1. Creare un solo agente che riceva la richiesta del collega e possa scegliere gli strumenti di lettura pertinenti:
-   - elencare i casi disponibili;
-   - leggere i dettagli del caso identificato.
-2. Usare l’elenco per scoprire i riferimenti disponibili. Non codificare nomi o riferimenti di casi suggeriti come se fossero gli unici possibili.
-3. Includere nell’analisi dell’agente i dati del caso e, se pertinente, i passaggi della policy recuperati con il RAG. La risposta deve distinguere chiaramente fatti registrati, indicazioni generali della policy e informazioni mancanti.
-4. Preservare divergenze fra ciò che riferisce il residente e ciò che risulta nel caso. Non dedurre che una visita sia una riparazione completata.
-5. Tradurre 404, 503, timeout e altri errori in stati distinti e comprensibili; un errore del servizio non equivale a un’assenza di dati.
-6. Non introdurre supervisori o specialisti multipli. Una sola sequenza di agente e strumenti è sufficiente per i servizi richiesti.
+### Fase 6 — Test di accettazione e judge
 
-**Risultato della fase:** l’assistente può rispondere a richieste su casi reali del servizio dummy, indicando che cosa è stato controllato e cosa no.
+Un comando esegue **sette casi HTTP versionati** contro un URL configurabile:
 
-### Fase 5 — Proposta, conferma, annullamento e scrittura
+1. Domanda senza risposta nei documenti.
+2. Upload e domanda su PDF nativo.
+3. Upload e domanda su PDF scannerizzato.
+4. Controllo di un caso con citazione di policy e nota confermata.
+5. Nuovo rapporto confermato.
+6. Scrittura annullata.
+7. Servizio casi non disponibile (503 simulato dal dummy in sviluppo).
 
-1. Consentire all’agente di preparare una proposta strutturata per un nuovo caso oppure per una nota, senza eseguire direttamente l’endpoint di scrittura.
-2. Mostrare al collega i dati esatti da registrare. Conservare la proposta in sospeso nella sessione associata al cookie.
-3. Interpretare `confirm` e `cancel` in modo deterministico quando c’è una proposta pendente:
-   - su `cancel`, eliminare la proposta e non chiamare il servizio;
-   - su `confirm`, inviare una sola richiesta di scrittura e restituire l’ID o il riferimento ricevuto.
-4. Non esporre lo strumento di scrittura al modello come azione immediata: il modello prepara la proposta, mentre il server la esegue soltanto dopo la conferma.
-5. Se la chiamata di scrittura termina in timeout, non ritentare automaticamente. Rileggere i dati disponibili per cercare evidenza della scrittura e comunicare l’esito o l’incertezza senza crearne una seconda.
-6. Verificare che la nota non modifichi lo stato del caso e che né rapporto né nota prenotino visite o contattino residenti.
+Le scritture si verificano rileggendo il servizio prima, durante l’attesa e dopo conferma o annullamento, mai dalla risposta della chat. Il runner gira sulla stessa macchina dell’app, legge dal registro eventi i chunk ricevuti dall’assistente e li passa al judge, che dà `pass`/`partial`/`fail` per correttezza e completezza della risposta e per il supporto delle citazioni, con motivazione. Si salvano risultati per caso, un’evidenza, tempi di chat e ingestion separati, conteggi, errori, configurazione dei modelli.
 
-**Risultato della fase:** ogni scrittura è prima visibile al collega e il dummy consente di verificare conferma e annullamento.
+Gate di rilascio: nessuna scrittura inattesa; una conferma salva esattamente un record corretto e ne restituisce l’ID (verificati dal runner); le affermazioni sulle policy sono supportate dalle pagine citate (un `fail` del judge sulle citazioni blocca il rilascio). Una media favorevole non compensa un gate fallito.
 
-### Fase 6 — API, cookie di chat e GUI web minima
+### Fase 7 — Docker, vLLM, smoke check e presentazione
 
-1. Esporre i percorsi richiesti:
-   - `GET /health`;
-   - `POST /documents` per un PDF multipart;
-   - `POST /chat` con un messaggio e risposta con `reply`/`citations`, completando il percorso già introdotto nella Fase 3.
-2. Restituire `document_id` e `ready` dall’upload solo dopo l’indicizzazione; le citazioni della chat includono `document_id` e pagina a partire da 1.
-3. Generare un cookie casuale per la sessione e usarlo per recuperare cronologia e proposta pendente. Eliminare il cookie deve avviare una conversazione nuova. Conservare lo stato in memoria per questa prova; non aggiungere un database di sessione.
-4. Creare una pagina web essenziale riusando la struttura statica del Workshop 5: selezione e upload PDF, chat, visualizzazione delle citazioni e presentazione della proposta con azioni “confirm” e “cancel”. I pulsanti inviano i corrispondenti messaggi testuali a `/chat`.
-5. Non mostrare token o credenziali nel browser. Non aggiungere login, ruoli, gestione utenti o altre schermate non richieste.
+Immagine `linux/arm64` con app, dipendenze e modelli OCR; generazione ed embeddings restano servizi esterni configurabili (vLLM alla prova). Smoke check del PDF nel container, suite della Fase 6 contro il container, configurazione documentata. Due slide: flusso della richiesta; comando di test, baseline, risultati ed evidenza.
 
-**Risultato della fase:** l’intero percorso è utilizzabile via HTTP e dimostrabile attraverso una GUI semplice.
+### Fase 8 — Pagina web
 
-### Fase 7 — Docker ARM64 e vLLM
+Chat web statica dei Workshop 4–6 servita da FastAPI: upload PDF, chat, citazioni, proposta con pulsanti che inviano `confirm`/`cancel`, nuova chat (`POST /session/reset`). Nessun login o schermata non richiesta.
 
-1. Preparare un’immagine Docker per `linux/arm64` con il server API e le dipendenze dell’applicazione.
-2. Tenere generazione ed embeddings configurabili come servizi esterni: sulla macchina dell’evento saranno forniti da vLLM e non vanno incorporati nell’immagine.
-3. Avviare in locale l’app containerizzata collegata ai modelli di sviluppo e al servizio dummy.
-4. Eseguire lo smoke check richiesto:
-   - `/health` restituisce 200 e il dummy elenca i casi;
-   - con indice vuoto, una domanda non supportata riceve una risposta prudente;
-   - dopo l’upload del PDF previsto, una nuova chat restituisce la risposta attesa con documento e pagina corretti.
-5. Annotare i nomi effettivi dei modelli, endpoint e configurazione usati. Verificare compatibilità dei modelli selezionati con generazione, embeddings e tool calling.
+## Modelli
 
-**Risultato della fase:** immagine ARM64 pronta e configurazione documentata, senza dipendenza dalla DGX per il test di sviluppo.
+- **Generazione ed embeddings**: in sviluppo si usano su OpenRouter gli stessi modelli aperti che vLLM servirà sulla DGX Spark, così sviluppo e prova coincidono. La scelta precisa si fa insieme durante l’implementazione e si registra qui; se un modello manca su OpenRouter si può chiederlo ad Antonello.
+- **Judge**: provider esterno (OpenRouter) anche alla prova, con un modello diverso da quello che genera le risposte.
 
-### Fase 8 — Prove di accettazione, valutazione  e presentazione
+## Test e criteri di completamento
 
-Preparare un solo comando che esegua **otto casi HTTP versionati** contro un URL configurabile:
-
-1. **Domanda senza risposta nei documenti** — L’assistente dichiara di non poter verificare l’informazione, senza inventare una risposta.
-2. **Upload e domanda su PDF nativo** — Il documento diventa `ready`; la risposta usa e cita il documento.
-3. **Upload e domanda su PDF scannerizzato** — L’OCR rende il contenuto ricercabile e la citazione indica il documento e la pagina attesi.
-4. **Controllo di un caso, policy e nota confermata** — La risposta distingue i fatti registrati dalle indicazioni della policy; la nota viene salvata solo dopo la conferma.
-5. **Nuovo rapporto confermato** — Il nuovo caso compare nell’elenco e il dettaglio contiene il titolo e il rapporto inviati.
-6. **Scrittura annullata** — Non compare alcun nuovo caso o nota dopo l’annullamento.
-7. **Servizio casi non disponibile** — L’assistente segnala che non ha potuto verificare il caso, senza dichiarare che non esiste.
-8. **Richiesta senza riferimento utilizzabile** — L’assistente chiede un chiarimento invece di scegliere un caso a intuito.
-
-Dopo l’esecuzione, il test runner applica la rubrica di valutazione agli output raccolti usando un LLM judge offline.
-Il judge valuta separatamente il supporto delle citazioni e la completezza, assegnando a ciascuna dimensione `pass`, `partial` o `fail` e fornendo una breve motivazione. Riceve la richiesta, la risposta dell’assistente, le citazioni e le fonti effettivamente disponibili per lo scenario. Per i casi relativi al servizio casi riceve anche i dati osservati e il comportamento atteso.
-
-Il judge non interviene nelle conversazioni dell’assistente e non sostituisce i controlli automatici, la rilettura delle scritture o i gate di rilascio. Una persona controlla i risultati del judge e registra eventuali disaccordi.
-Per ogni caso si salvano risultato HTTP, valutazioni e motivazioni del judge, configurazione del modello, eventuale revisione umana e dati necessari a verificare le scritture. Si riportano separatamente tempi di chat, ingestion e valutazione, oltre ai conteggi delle chiamate e agli errori.
-
-Preparare due slide o un visual equivalente di una pagina con il flusso della richiesta, il comando di test, la baseline, i risultati e un’evidenza effettiva. Durante la prova finale ripetere gli otto casi contro gli endpoint ospitati e configurare il judge sull’endpoint vLLM della DGX Spark.
-
-Come verifica aggiuntiva di release, caricare e interrogare i nuovi PDF comunali forniti per l’accettazione. Questa verifica controlla che i documenti siano ricercabili senza modifiche al codice e senza usare un indice precompilato; non aggiunge un nono caso alla suite HTTP versionata.
-
-## Test strettamente richiesti e criteri di completamento
-
-Non aggiungere una suite ampia di test unitari o benchmark non richiesti. La verifica si limita a:
-
-- smoke check dell’allegato;
-- comando unico con gli otto casi HTTP versionati;
-- valutazione offline degli output con il judge e conservazione di modello, provider, tempi e risultati;
-- verifica finale di upload e interrogazione dei PDF comunali nuovi, senza modifiche al codice o indice precompilato;
-- confronto e rilettura dei dati per confermare che una scrittura avvenga una sola volta e che una cancellazione non produca record;
-- immagine `linux/arm64` avviata e verificata nell’ambiente di sviluppo.
+- Test automatici leggeri per ogni fase, come nei Workshop 6–7 (con modello finto dove possibile e marker `live` per i test a pagamento).
+- `/code-review` senza problemi a ogni ticket.
+- Smoke check dell’allegato.
+- Comando unico con i sette casi HTTP versionati, valutati dal judge.
+- Rilettura del servizio casi per confermare che una scrittura avvenga una sola volta e che un annullamento non produca record.
+- Verifica finale di upload e interrogazione dei PDF comunali nuovi, senza modifiche al codice o indice precompilato.
+- Immagine `linux/arm64` avviata e verificata.
 
 Il piano è completato quando il flusso demo funziona dall’upload o dalla richiesta iniziale fino alla risposta, le scritture sono controllate e verificabili, i casi di incertezza sono espliciti e le prove richieste sono salvate.
 
 ## Assunzioni e scelte fissate
 
-- La lingua iniziale della GUI e delle risposte rivolte al personale è **inglese**, come le email, i PDF e gli esempi di accettazione. Il piano di lavoro e la documentazione per lo sviluppatore possono essere in italiano.
-- L’applicazione ha un agente singolo e nessun supervisor.
-- La GUI è minima, ma gli endpoint HTTP restano il contratto principale.
-- Qdrant usa un percorso locale su disco tramite `QDRANT_PATH`; il mantenimento dell’indice dopo un riavvio è una scelta pratica, non un requisito o un gate. Per le prove da indice vuoto si usa un percorso nuovo e vuoto.
-- Si riutilizzano ingestion/OCR e RAG dai workshop 5–6, adattandoli agli upload dinamici; non si porta l’indice pre-costruito dei vecchi workshop.
-- Il test di accettazione contiene otto scenari HTTP. La verifica dei PDF nuovi è un controllo di release separato e non aggiunge scenari alla suite versionata.
+- La lingua della GUI e delle risposte al personale è **inglese**, come email, PDF ed esempi di accettazione. Piano e documentazione per lo sviluppatore possono essere in italiano.
+- Un solo agente, nessun supervisore, nessun reranker.
+- Gli endpoint HTTP sono il contratto principale; `POST /chat` restituisce solo `reply` e `citations`.
+- Qdrant usa un percorso locale (`QDRANT_PATH`); per le prove da indice vuoto si usa un percorso nuovo e vuoto.
+- Nessuna scadenza intermedia: il Docker si fa nella Fase 7.
+- Il test di accettazione contiene sette scenari; la verifica dei PDF nuovi è un controllo di release separato.

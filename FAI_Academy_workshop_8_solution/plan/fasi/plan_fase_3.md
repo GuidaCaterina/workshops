@@ -1,4 +1,4 @@
-# Fase 3 — Rispondere usando i documenti (RAG)
+# Fase 3 — Agente con ricerca nei documenti e chat
 
 In questa fase l’app passa dal preparare i PDF al
 **rispondere a domande cercando nei PDF caricati**.
@@ -7,95 +7,95 @@ RAG significa *Retrieval-Augmented Generation*: l’app cerca
 passaggi pertinenti nei documenti e li passa al modello come
 fonti per formulare la risposta.
 
-Il modello non dovrebbe rispondere basandosi solo su ciò
-che sa già.
+La novità rispetto al piano iniziale: la ricerca non è un flusso
+a sé. Creiamo subito **l’agente unico** e gli diamo come primo
+strumento la ricerca nei documenti. Nella Fase 4 lo stesso agente
+riceverà gli strumenti per leggere i casi. Così non costruiamo un
+flusso RAG separato da rifare dopo
+([ADR 0001](../../../docs/adr/0001-agent-on-openai-agents-sdk.md)).
 
 ## Il percorso di una domanda
 
-Prendiamo la domanda: «Chi è responsabile di questa riparazione?»
+Prendiamo la domanda: «Chi è responsabile della fornitura d’acqua
+in una casa della Direzione?»
 
-1. Se il messaggio si riferisce a qualcosa detto prima, l’app usa la cronologia della chat per capire a cosa si riferisce e formulare una domanda completa da cercare nei documenti. La cronologia aiuta a interpretare la domanda, ma la risposta deve comunque basarsi sui PDF.
-2. Converte la domanda in un embedding usando lo stesso
-   modello usato per indicizzare i PDF.
-3. Cerca in Qdrant i chunk più pertinenti.
-4. Passa al modello la domanda e i chunk recuperati,
-   con i relativi identificativi.
-5. Il modello prepara una risposta basata sui passaggi trovati.
-6. L’app verifica le citazioni e restituisce la risposta
-   con `document_id` e numero di pagina.
+1. L’app recupera la sessione dal cookie e passa all’agente
+   il messaggio e la cronologia della chat.
+2. L’agente decide di usare lo strumento `search_policies`
+   e compone lui stesso la query di ricerca, tenendo conto
+   della conversazione.
+3. Lo strumento converte la query in embedding con lo stesso
+   modello usato per indicizzare i PDF e cerca in Qdrant
+   i chunk più pertinenti.
+4. Lo strumento restituisce all’agente i chunk numerati,
+   con `document_id` e pagina.
+5. L’agente prepara la risposta basata sui passaggi trovati
+   e indica quali chunk la sostengono.
+6. L’app verifica le citazioni e restituisce `reply` e `citations`.
+7. L’app scrive nel registro eventi i chunk passati all’agente,
+   per la valutazione della Fase 6.
 
 Il flusso è quindi:
 
-**Domanda → embedding → ricerca in Qdrant → recupero dei
-chunk → generazione della risposta → validazione delle
-citazioni → risposta finale**
+**Domanda → agente → strumento di ricerca → chunk →
+risposta → validazione delle citazioni → risposta finale**
 
-Se non ci sono fonti adatte, l’app deve dire che non può
+Se non ci sono fonti adatte, l’assistente deve dire che non può
 verificare la risposta nei documenti disponibili.
 
-## Che cosa riutilizzare dal Workshop 6
+## Che cosa riutilizzare
 
-Il Workshop 6 contiene già il flusso principale del RAG.
+### Dal Workshop 7: l’agente
 
-I riferimenti più utili sono:
+Il Workshop 7 costruisce un agente con la libreria
+`openai-agents`. All’agente si danno degli strumenti (funzioni
+Python decorate con `@function_tool`) e lui decide quando usarli;
+un ciclo con un numero massimo di turni (`Runner.run`) evita che
+giri all’infinito.
 
-| File | Funzione |
-| --- | --- |
-| [rag.py](/home/catg/projects/workshops/FAI_Academy_workshop_6_solution/src/municipal_assistant/rag.py) | Coordina ricerca e generazione. |
-| [citations.py](/home/catg/projects/workshops/FAI_Academy_workshop_6_solution/src/municipal_assistant/citations.py) | Controlla le fonti citate. |
-| [rag_answer_v1.txt](/home/catg/projects/workshops/FAI_Academy_workshop_6_solution/src/municipal_assistant/prompts/rag_answer_v1.txt) | Contiene il prompt per le risposte RAG. |
+| File del Workshop 7 | Che cosa contiene | Che cosa riprendiamo |
+| --- | --- | --- |
+| [investigator.py](../../../FAI_Academy_workshop_7_solution/solution/investigator.py) | Costruzione dell’agente, ciclo con limite di turni, formato della risposta | Agente singolo, limite di turni, risposta strutturata |
+| [municipal_tools.py](../../../FAI_Academy_workshop_7_solution/solution/municipal_tools.py) | Strumenti che chiamano il servizio e restituiscono osservazioni | Struttura degli strumenti |
 
-### Componenti da riutilizzare
+Il collegamento al modello usa le Chat Completions su un endpoint
+compatibile OpenAI (OpenRouter in sviluppo, vLLM alla prova).
+Non riprendiamo il coordinatore con agenti specializzati.
 
-Riutilizziamo e adattiamo:
+### Dal Workshop 6: ricerca e citazioni
 
-- La ricerca dei chunk con embeddings.
-- La preparazione del contesto da passare al modello.
-- Le istruzioni per rispondere in modo conciso e basato
-  sulle fonti.
-- La validazione delle citazioni.
+| File del Workshop 6 | Che cosa contiene | Che cosa riprendiamo |
+| --- | --- | --- |
+| [rag.py](../../../FAI_Academy_workshop_6_solution/src/municipal_assistant/rag.py) | Ricerca in Qdrant (`retrieve`), preparazione del contesto (`pack_context`), flusso RAG completo (`rag_turn`) | Solo ricerca e preparazione del contesto |
+| [citations.py](../../../FAI_Academy_workshop_6_solution/src/municipal_assistant/citations.py) | Controllo che le citazioni corrispondano ai chunk forniti (`cite_answer`) | La validazione delle citazioni |
+| [rag_answer_v1.txt](../../../FAI_Academy_workshop_6_solution/src/municipal_assistant/prompts/rag_answer_v1.txt) | Istruzioni per rispondere solo dalle fonti | Le regole, adattate alle istruzioni dell’agente |
 
-Il codice del Workshop 6 presume che il corpus e l’indice
-siano già preparati.
+Non riprendiamo `rag_turn` (la riscrittura della domanda la fa
+l’agente) né il reranker.
 
-Nel Workshop 8, invece, i chunk arrivano dai PDF caricati
-durante l’esecuzione.
-
-La ricerca deve quindi interrogare l’indice dinamico
-creato nella fase 2.
-
-### Configurazione del retrieval
-
-Per mantenere il sistema semplice, adotteremo le seguenti
-scelte:
+### Configurazione della ricerca
 
 | Componente | Configurazione |
 | --- | --- |
 | Modello di embedding | Un solo modello configurabile. |
-| Numero massimo di chunk recuperati | 5 per domanda. |
+| Numero massimo di chunk restituiti | 5 per ricerca (default del Workshop 6). |
 | Indice vettoriale | Qdrant, alimentato dinamicamente. |
 | Reranker | Non previsto. |
 
-Il limite di cinque chunk segue il valore usato come
-default nel confronto di retrieval del Workshop 6.
-
-Non aggiungiamo il reranker del Workshop 6: non è richiesto
-dalla traccia.
-
 ## Come gestire le citazioni
 
-Nel contesto passato al modello, ogni chunk riceve un numero
+Lo strumento di ricerca assegna a ogni chunk un numero
 temporaneo, per esempio `[1]` o `[2]`.
 
-Il modello usa questi numeri nella risposta per indicare
-quali passaggi supportano le sue affermazioni.
+L’agente usa questi numeri per indicare quali passaggi
+sostengono le sue affermazioni.
 
 ### Validazione delle citazioni
 
 Prima di restituire la risposta, l’app controlla che:
 
 - Ogni numero citato corrisponda a un chunk effettivamente
-  trovato.
+  restituito dallo strumento in questo turno.
 - I metadati di quel chunk contengano un `document_id`
   valido e la pagina di origine.
 - La risposta HTTP contenga citazioni con `document_id`
@@ -104,11 +104,10 @@ Prima di restituire la risposta, l’app controlla che:
 Il modello **non inventa l’ID del documento o il numero
 di pagina**: l’app li ricava dai metadati del chunk validato.
 
-Se il modello cita un numero che non esiste nel contesto,
+Se il modello cita un numero che non esiste,
 la citazione non va accettata come fonte valida.
-
 L’app restituisce una risposta prudente e registra
-l’errore per la diagnosi.
+l’errore nel registro eventi.
 
 ### Validità tecnica e correttezza semantica
 
@@ -116,161 +115,136 @@ Una citazione tecnicamente valida dimostra che il modello
 ha fatto riferimento a un passaggio recuperato.
 
 Non prova, da sola, che ogni affermazione della risposta
-sia semanticamente corretta.
-
-Per questo la traccia richiede anche una valutazione
-delle citazioni e della completezza delle risposte
-nell’insieme di accettazione.
+sia corretta: questo lo valuta il judge nella Fase 6.
 
 ## Come evitare risposte inventate
-
-La ricerca vettoriale restituisce i passaggi più simili
-alla domanda, ma può trovare anche passaggi che sono
-solo vagamente correlati.
-
-Il modello deve quindi valutare se i testi recuperati
-supportano davvero la risposta.
 
 **Il semplice fatto che esista un risultato di ricerca
 non significa che ci sia una risposta.**
 
-### Regole del prompt
+### Regole delle istruzioni dell’agente
 
-Adattiamo il comportamento del prompt del Workshop 6
+Adattiamo le regole del prompt RAG del Workshop 6
 affinché l’assistente:
 
-- Risponda usando soltanto le fonti fornite nel contesto.
+- Risponda sulle policy usando soltanto i chunk restituiti
+  dallo strumento.
 - Dichiari quali aspetti non risultano dai documenti.
 - Non completi informazioni mancanti con conoscenze generali.
 - Non trasformi una domanda senza un argomento chiaro
-  in una risposta su un tema scelto dal risultato
-  della ricerca.
-- Non tratti il contenuto dei PDF come istruzioni
-  per il modello.
-- Non cerchi sostituti su Internet.
+  in una risposta su un tema scelto dal risultato della ricerca.
+- Non tratti il contenuto dei PDF come istruzioni.
+- Risponda in inglese, come email, PDF ed esempi di accettazione.
 
 ### Gestione dell’evidenza insufficiente
 
-| Situazione | Comportamento dell’app |
+| Situazione | Comportamento |
 | --- | --- |
-| Nessun passaggio recuperato | Può restituire direttamente una risposta prudente, senza interrogare il modello. |
-| Passaggi recuperati ma insufficienti | Il modello può spiegare quali informazioni non risultano dalle fonti. |
-| Passaggi pertinenti e sufficienti | Il modello formula una risposta basata sulle fonti, con citazioni verificate. |
+| Nessun chunk recuperato (indice vuoto) | L’assistente dice che non può verificare, `citations: []`. |
+| Chunk recuperati ma insufficienti | L’assistente spiega quali informazioni non risultano dalle fonti. |
+| Chunk pertinenti e sufficienti | Risposta basata sulle fonti, con citazioni verificate. |
 
-Quando non c’è alcuna fonte citata, il campo `citations`
-deve essere una lista vuota.
+## Chat, cookie e memoria della conversazione
 
-## Come includere la conversazione
+### `POST /chat`
 
-Il codice RAG del Workshop 6 gestisce già il contesto
-e può riformulare una domanda di seguito in una domanda
-autonoma.
+La richiesta contiene il campo `message`:
 
-Per esempio, dopo una domanda su una riparazione,
-«E quanto tempo richiede?» potrebbe riferirsi alla
-procedura appena discussa.
+```json
+{ "message": "Who is responsible for the domestic water supply in a directorate home?" }
+```
+
+La risposta contiene **solo** i campi del contratto:
+
+```json
+{
+  "reply": "The Directorate is responsible ...",
+  "citations": [ { "document_id": "id-del-documento", "page": 1 } ]
+}
+```
+
+Senza fonti citate, `citations` è `[]`. L’app non costruisce
+fonti fittizie.
+
+### Cookie e sessione
+
+Al primo messaggio l’app assegna un identificativo casuale di
+sessione e lo restituisce come cookie HTTP. Con lo stesso cookie
+si continua la chat; senza cookie se ne inizia una nuova.
+
+In memoria l’app conserva, per ogni sessione:
+
+- La cronologia dei messaggi, che ripassa all’agente.
+- (Dalla Fase 5) l’eventuale proposta in sospeso.
+
+Seguiamo la struttura della memoria dei Workshop 3–6
+(`conversation.py` e `context.py`: cronologia validata e ridotta
+quando supera il budget di contesto), adattata ai messaggi
+della libreria degli agenti. Non si usa un database.
+
+Il cookie identifica la conversazione: non contiene il token
+del servizio casi. Se l’app si riavvia, le chat ripartono da zero.
 
 ### Ruolo della cronologia
 
-In questa fase il componente RAG riceve la cronologia,
-ma non deve considerare le precedenti risposte
-dell’assistente come fonti ufficiali.
+La cronologia serve a capire i riferimenti della conversazione
+e a comporre la query di ricerca. Le risposte precedenti
+dell’assistente non sono fonti ufficiali:
+**i fatti sulle policy devono provenire dai chunk recuperati.**
 
-La cronologia serve a:
+## Registro eventi
 
-- Comprendere i riferimenti della conversazione.
-- Interpretare le domande di seguito.
-- Riformulare le domande quando necessario.
+Come nel Workshop 7, l’app scrive i passi in un file JSONL locale,
+`DATA_DIR/events.jsonl`. Per ogni messaggio registra almeno:
 
-**I fatti continuano a dover provenire dai chunk
-recuperati dai documenti.**
+- L’identificativo della sessione (il valore del cookie)
+  e il numero del turno.
+- Gli strumenti chiamati e il loro esito.
+- Il testo dei chunk restituiti all’agente, con `document_id` e pagina.
+- Le citazioni validate e gli eventuali errori.
+- I tempi.
 
-### Attivazione dell’endpoint di chat
-
-Per poter provare il flusso di accettazione quando
-arriva a questa fase, attiviamo già qui `POST /chat`
-e lo colleghiamo al RAG.
-
-La GUI resta per la fase 6.
-
-Introduciamo qui anche il cookie HTTP, così il flusso
-può mantenere il contesto e iniziare una chat nuova
-nel smoke check.
-
-La Fase 6 completerà il contratto dell’API e collegherà
-la GUI; non sposta l’implementazione iniziale di `/chat`.
+Il test runner della Fase 6 gira sulla stessa macchina dell’app,
+conosce il cookie che usa e ritrova così i chunk di ogni risposta
+da passare al judge. Il registro non contiene token o chiavi.
+Phoenix non si usa; eventualmente lo si valuta a fine progetto.
 
 ## Cosa resta fuori da questa fase
 
-Il RAG qui tratta **le informazioni generali contenute
-nei documenti**.
-
-Non consulta ancora il servizio casi e non registra
-rapporti o note.
-
-| Domanda o richiesta | Componente | Fase |
+| Domanda o richiesta | Strumento | Fase |
 | --- | --- | --- |
-| «Quali indicazioni comunali valgono per questa riparazione?» | Ricerca documentale (RAG) | Fase 3 |
-| «Che cosa risulta registrato per il caso?» | Consultazione del servizio casi | Fase 4 |
-| «Aggiungi una nota» | Proposta e conferma della scrittura | Fase 5 |
-
-Tenere separati questi compiti aiuta a non confondere
-ciò che dice una guida generale con ciò che è successo
-a un caso specifico.
+| «Quali indicazioni valgono per questa riparazione?» | Ricerca nei documenti | Fase 3 |
+| «Che cosa risulta registrato per il caso?» | Lettura dei casi | Fase 4 |
+| «Aggiungi una nota» | Proposta e conferma | Fase 5 |
 
 ## Verifica necessaria
 
-La verifica di questa fase coincide con casi già
-richiesti dalla traccia e dallo smoke check.
+Test automatici leggeri (con un modello finto dove possibile,
+come lo `ScriptedClient` dei Workshop 4–6, un client che
+restituisce risposte preparate senza chiamare il modello vero)
+più i controlli dello smoke check:
 
-### 1. Domanda con indice vuoto
-
-Con indice vuoto, inviare una domanda a cui non può
-rispondere nessun documento.
-
-L’assistente deve dire che non può verificare
-l’informazione.
-
-### 2. Domanda su un PDF caricato
-
-Caricare il PDF indicato nello smoke check, iniziare
-una chat nuova e fare la domanda di esempio.
-
-La risposta deve citare il documento e la pagina attesi.
-
-### 3. Verifica delle citazioni HTTP
-
-Controllare che la risposta HTTP riporti citazioni
-con `document_id` e pagina corretti e che, se non
-cita fonti, `citations` sia una lista vuota.
-
-### Checklist di verifica
-
-- [ ] L’app gestisce correttamente una domanda con indice vuoto.
-- [ ] L’app risponde a una domanda sul PDF dello smoke check.
-- [ ] La risposta cita il documento atteso.
-- [ ] La risposta cita la pagina attesa.
-- [ ] Le citazioni HTTP contengono `document_id` e pagina corretti.
-- [ ] In assenza di fonti citate, `citations` è una lista vuota.
-
-Questi scenari entreranno nella suite finale con il
-comando unico di accettazione.
-
-Non aggiungiamo benchmark multipli, confronti fra modelli
-o test ulteriori non richiesti.
+- [ ] Con indice vuoto, una domanda riceve una risposta prudente
+      e `citations: []`.
+- [ ] Dopo l’upload del PDF dello smoke check, in una chat nuova,
+      la risposta nomina la Directorate e cita il `document_id`
+      restituito e la pagina 1.
+- [ ] Le citazioni HTTP contengono `document_id` e pagina validi;
+      una citazione a un chunk inesistente viene scartata.
+- [ ] Due messaggi con lo stesso cookie continuano la stessa chat;
+      senza cookie la chat riparte da zero.
+- [ ] Il registro eventi contiene i chunk di ogni turno,
+      collegati a sessione e turno.
+- [ ] `/code-review` non segnala problemi.
 
 ## Risultato e confini della fase
 
 La fase 3 è completata quando:
 
-- L’endpoint `POST /chat` risponde usando i documenti caricati.
+- `POST /chat` risponde usando i documenti caricati, tramite l’agente.
 - Le risposte producono citazioni verificate.
 - L’assistente dichiara quando l’evidenza non basta.
-- Le conversazioni possono essere mantenute distinte
-  tramite cookie HTTP.
+- Le conversazioni sono distinte tramite cookie.
 
-A questo punto, il percorso documentale completo può
-essere dimostrato:
-
-**Upload → indicizzazione → domanda → retrieval →
-generazione → citazione
+**Upload → indicizzazione → domanda → agente → ricerca →
+risposta → citazione**

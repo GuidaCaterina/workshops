@@ -42,7 +42,7 @@ previste dal servizio e dal RAG.
 | --- | --- | --- |
 | Elencare i casi | `GET /cases` | Restituisce i casi disponibili. |
 | Leggere il dettaglio di un caso | `GET /cases/{case_reference}` | Recupera le informazioni registrate per un caso specifico. |
-| Cercare nelle policy | Funzione RAG della fase 3 | Recupera informazioni pertinenti dai PDF caricati. |
+| Cercare nelle policy | `search_policies` della Fase 3 | Recupera informazioni pertinenti dai PDF caricati. |
 
 ### Identificazione del caso
 
@@ -141,7 +141,7 @@ dallo stato del servizio.
 | Caso presente | Riferisce i dati letti. |
 | Riferimento non trovato (`404`) | Spiega che il servizio non riconosce quel riferimento. |
 | Servizio non disponibile (`503`) | Dice che non è riuscito a verificare il caso. |
-| Errore di rete | Segnala che non è riuscito a consultare il servizio. |
+| Errore di rete o timeout | Come il `503`: dice che non è riuscito a verificare il caso. |
 | Risposta incompleta o ambigua | Indica cosa non può concludere e, se necessario, chiede chiarimenti. |
 
 **Un `503` non significa che il caso non esista.**
@@ -168,17 +168,21 @@ I file più utili sono:
 
 | File | Funzione |
 | --- | --- |
-| [municipal_tools.py](/home/catg/projects/workshops/FAI_Academy_workshop_7_solution/solution/municipal_tools.py) | Mostra come organizzare le chiamate ai servizi in funzioni dedicate all’agente e restituire osservazioni. |
-| [investigator.py](/home/catg/projects/workshops/FAI_Academy_workshop_7_solution/solution/investigator.py) | Mostra il flusso tra richiesta, strumenti e risposta. |
+| [municipal_tools.py](../../../FAI_Academy_workshop_7_solution/solution/municipal_tools.py) | Mostra come organizzare le chiamate ai servizi in funzioni dedicate all’agente e restituire osservazioni. |
+| [investigator.py](../../../FAI_Academy_workshop_7_solution/solution/investigator.py) | Mostra il flusso tra richiesta, strumenti e risposta. |
 
 ### Componenti da riutilizzare
 
-Riutilizziamo il **modello di interazione**:
+Riutilizziamo il codice, adattandolo:
 
-- Separazione delle chiamate HTTP dalla logica del modello.
-- Definizione di strumenti dedicati all’agente.
-- Restituzione delle osservazioni ottenute dai servizi.
-- Coordinamento tra richiesta, strumenti e risposta.
+- Il contesto condiviso fra gli strumenti (`InvestigationContext`
+  in `municipal_tools.py`), che tiene client HTTP e osservazioni.
+- La struttura degli strumenti `@function_tool` che chiamano
+  il servizio e restituiscono osservazioni o errori leggibili.
+- La traduzione degli errori HTTP (404, 503...) in esiti distinti.
+- Il ciclo dell’agente con limite di turni e la separazione tra
+  fatti confermati e informazioni sconosciute (`Investigation`
+  e `Fact` in `investigator.py`).
 
 ### Componenti da non riutilizzare
 
@@ -208,11 +212,10 @@ Implementare gli strumenti per:
 - Leggere il dettaglio di un caso.
 - Restituire risposte ed errori distinguibili.
 
-### 3. Collegare il RAG all’agente
+### 3. Aggiungere gli strumenti all’agente della Fase 3
 
-Collegare lo strumento RAG della fase 3 all’agente,
-affinché possa cercare nei documenti quando la richiesta
-richiede informazioni sulle indicazioni comunali.
+L’agente ha già lo strumento di ricerca nei documenti;
+ora riceve anche i due strumenti di lettura dei casi.
 
 ### 4. Preparare le istruzioni dell’agente
 
@@ -234,28 +237,21 @@ Restituire una risposta breve, distinguendo:
 
 ### 6. Registrare le chiamate e gli esiti
 
-Registrare in modo essenziale:
+Nel registro eventi della Fase 3 (`DATA_DIR/events.jsonl`)
+aggiungere, collegati a sessione e turno:
 
-- Le chiamate effettuate.
-- Gli strumenti utilizzati.
-- Gli esiti delle consultazioni.
+- Le chiamate al servizio casi e il loro esito.
+- I record del servizio casi effettivamente restituiti.
 - Gli eventuali errori.
-- I record del servizio casi effettivamente restituiti
-  e le fonti effettivamente passate al modello, collegati
-  all’ID della richiesta per la valutazione della Fase 8.
 
-Non salvare token nei log o nelle evidenze e non costruire
-un sistema di tracing esteso. Le evidenze restano interne
-e vengono scritte in `DATA_DIR/diagnostic-evidence.jsonl`.
-La Fase 6 restituisce l’ID della richiesta in un header HTTP,
-così il test runner può trovare la riga corrispondente.
-Le evidenze non vengono aggiunte al corpo pubblico della chat.
+Non salvare token nei log e non costruire un sistema
+di tracing esteso.
 
 ## Verifiche pertinenti
 
-Nella suite di accettazione finale, questa fase
-deve contribuire a verificare i comportamenti
-richiesti dalle email e dal pack.
+Test automatici leggeri, adattati dai test degli strumenti
+del Workshop 7 (`tests/test_tool_boundaries.py`), contro il
+servizio dummy della Fase 1.
 
 ### Checklist di verifica
 
@@ -272,6 +268,7 @@ richiesti dalle email e dal pack.
       che il caso è inesistente.
 - [ ] Le informazioni verificate vengono mantenute
       anche quando un’altra consultazione fallisce.
+- [ ] `/code-review` non segnala problemi.
 
 Non aggiungiamo benchmark generali o confronti fra agenti.
 

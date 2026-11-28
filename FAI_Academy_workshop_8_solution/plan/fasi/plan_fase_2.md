@@ -63,7 +63,7 @@ Nel progetto esistente si sviluppa in fasi:
 - Chunking.
 
 Queste parti si trovano nella cartella
-[ingestion del Workshop 5](/home/catg/projects/workshops/FAI_Academy_workshop_5_solution/src/municipal_assistant/ingestion).
+[ingestion del Workshop 5](../../../FAI_Academy_workshop_5_solution/src/municipal_assistant/ingestion).
 
 Il riuso consigliato è **esteso per i passaggi di elaborazione
 utili**, ma con un nuovo punto di ingresso per ricevere un
@@ -103,7 +103,7 @@ Non sono necessarie per indicizzare un PDF appena caricato
 e non vanno portate automaticamente nel nuovo flusso.
 
 La documentazione descrive questo processo nel
-[README ingestion](/home/catg/projects/workshops/FAI_Academy_workshop_5_solution/src/municipal_assistant/ingestion/README.md).
+[README ingestion](../../../FAI_Academy_workshop_5_solution/src/municipal_assistant/ingestion/README.md).
 
 ## Passaggi implementativi
 
@@ -201,9 +201,16 @@ configurato e salva in Qdrant:
 
 Dal Workshop 6 riutilizzeremo:
 
-- Il client Qdrant.
-- Il flusso che genera embeddings.
+- Il client Qdrant in modalità locale.
+- Il flusso che genera embeddings
+  (`scripts/embedding/embedding_comune.py` del Workshop 6:
+  trasforma i chunk in vettori e li salva in Qdrant).
 - Il flusso che indicizza i documenti.
+
+Nel Workshop 6 questo codice sta in parte fuori dal package
+(`scripts/`); nel Workshop 8 lo portiamo dentro
+`src/municipal_assistant/`. Non portiamo il reranker né
+i confronti fra modelli di embedding.
 
 La differenza importante è che la soluzione del Workshop 6
 parte da esportazioni e collezioni già preparate.
@@ -215,16 +222,16 @@ Nel Workshop 8, invece, l’indice deve:
 
 I riferimenti principali del workshop 6 sono:
 
-- [rag.py](/home/catg/projects/workshops/FAI_Academy_workshop_6_solution/src/municipal_assistant/rag.py)
-- [citations.py](/home/catg/projects/workshops/FAI_Academy_workshop_6_solution/src/municipal_assistant/citations.py)
+- [rag.py](../../../FAI_Academy_workshop_6_solution/src/municipal_assistant/rag.py)
+- [citations.py](../../../FAI_Academy_workshop_6_solution/src/municipal_assistant/citations.py)
 
 #### Configurazione del modello di embedding
 
 Si configura un solo modello di embedding, separato
 dal modello che scrive le risposte.
 
-- **Sviluppo:** può essere configurato un endpoint compatibile
-  disponibile al team.
+- **Sviluppo:** un modello di embedding aperto su OpenRouter,
+  lo stesso che vLLM servirà alla prova (da scegliere insieme).
 - **Prova finale:** i parametri punteranno agli embeddings
   serviti da vLLM.
 
@@ -278,21 +285,24 @@ fino al completamento.
 
 ## Verifica necessaria in questa fase
 
-Non aggiungiamo una suite di unit test ampia.
-
-Qui occorre verificare le parti indispensabili al requisito:
+Test automatici leggeri, come nei Workshop 5–6
+(i test di ingestion del Workshop 5 sono il modello):
 
 - [ ] Un PDF nativo viene elaborato da un indice vuoto
-      e restituisce `ready`.
+      e restituisce `201` con `status: "ready"`.
 - [ ] Un PDF scannerizzato viene elaborato da un indice
       vuoto e restituisce `ready`.
 - [ ] I dati indicizzati conservano `document_id` e pagina.
 - [ ] Se l’elaborazione non termina con successo,
       il PDF non viene dichiarato `ready`.
+- [ ] `/code-review` non segnala problemi.
+
+I test che chiamano il modello di embedding vero usano
+il marker `live`.
 
 La verifica completa prevista nell’allegato — fare una
 domanda, ottenere la risposta e controllare la citazione —
-si conclude nella fase 3, quando l’app sarà in grado
+si conclude nella fase 3, quando l’agente sarà in grado
 di interrogare l’indice.
 
 ## Risultato e confini della fase
@@ -311,4 +321,4 @@ In questa fase **non** costruiamo ancora:
 - La risposta del modello.
 - La logica dell’agente.
 - Il dialogo sui casi.
-- La GUI di chat.
+- La GUI (Fase 8).

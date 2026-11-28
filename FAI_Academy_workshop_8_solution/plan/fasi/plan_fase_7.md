@@ -1,4 +1,4 @@
-# Fase 7 — Immagine Docker ARM64 e collegamento ai modelli vLLM
+# Fase 7 — Docker ARM64, modelli vLLM, smoke check e presentazione
 
 Questa fase prepara **l’immagine dell’applicazione**
 per il computer della prova e verifica che sappia
@@ -7,8 +7,8 @@ collegarsi ai modelli in esecuzione locale.
 Non significa mettere i modelli dentro l’immagine:
 sulla DGX Spark saranno avviati separatamente con vLLM.
 
-Nei sette workshop precedenti non sono state individuate
-configurazioni Docker.
+Nei sette workshop precedenti non ci sono configurazioni Docker:
+il Dockerfile è l’unico componente scritto da zero.
 
 ## Che cosa deve funzionare alla fine
 
@@ -19,9 +19,7 @@ L’immagine deve:
 - Includere quanto serve per elaborare PDF testuali
   e scannerizzati.
 - Collegarsi a servizi esterni configurabili per casi,
-  generazione ed embeddings; il test runner deve poter
-  raggiungere anche il servizio del modello usato
-  dal LLM judge.
+  generazione ed embeddings.
 - Consentire lo smoke check richiesto nell’ambiente
   di sviluppo.
 
@@ -46,7 +44,7 @@ L’immagine deve contenere:
 | --- | --- |
 | Applicazione | Codice Python del Workshop 8. |
 | Ambiente Python | Python 3.12 e dipendenze bloccate dal lockfile. |
-| GUI | File statici HTML, CSS e JavaScript. |
+| GUI | File statici HTML, CSS e JavaScript, se la Fase 8 è già stata fatta. |
 | OCR | Componenti e modelli necessari per elaborare PDF scannerizzati. |
 
 ### Modelli OCR e riproducibilità
@@ -85,7 +83,7 @@ nelle fasi precedenti:
 
 | Variabile | Responsabilità |
 | --- | --- |
-| `DATA_DIR` | Percorso dei dati e dei documenti caricati. |
+| `DATA_DIR` | Percorso dei documenti caricati e del registro eventi `events.jsonl`, letto dal test runner. |
 | `QDRANT_PATH` | Percorso dell’indice vettoriale locale. |
 
 La separazione permette di mantenere l’immagine
@@ -104,15 +102,18 @@ configurazione all’avvio.
 
 | Variabile | Significato |
 | --- | --- |
-| `GENERATION_BASE_URL` | Endpoint del servizio di generazione. |
-| `GENERATION_MODEL` | Nome del modello di generazione. |
+| `OPENAI_BASE_URL` | Endpoint del servizio di generazione. |
+| `OPENAI_API_KEY` | Chiave dell’endpoint di generazione (alla prova, quella prevista da vLLM). |
+| `MODEL_NAME` | Nome del modello di generazione. |
 | `EMBEDDING_BASE_URL` | Endpoint del servizio di embeddings. |
 | `EMBEDDING_MODEL` | Nome del modello di embedding. |
-| `CASE_SERVICE_URL` | Endpoint del servizio casi. |
-| `CASE_SERVICE_TOKEN` | Token Bearer del servizio casi. |
-| `JUDGE_BASE_URL` | Endpoint del modello usato dal test runner per il judge. |
-| `JUDGE_MODEL` | Nome del modello usato per la valutazione. |
-| `JUDGE_API_KEY` | Credenziale facoltativa per un provider di sviluppo che la richieda; fornita a runtime. |
+| `WORKSHOP_API_URL` | Endpoint del servizio casi. |
+| `WORKSHOP_API_TOKEN` | Token Bearer del servizio casi. |
+
+Le variabili `JUDGE_*` non riguardano l’immagine dell’app:
+le usa solo il test runner, e il judge resta su un provider
+esterno anche alla prova
+([ADR 0002](../../../docs/adr/0002-judge-on-external-provider.md)).
 
 Generazione ed embeddings devono essere configurabili
 separatamente.
@@ -145,17 +146,17 @@ eseguiti all’interno del container dell’applicazione.
 | Embeddings | Endpoint disponibile al team | Endpoint vLLM della DGX Spark |
 | Servizio casi | Dummy | Servizio ospitato |
 | Documenti e indice | Directory dati configurata a runtime | Directory dati configurata a runtime |
-| Judge | Endpoint configurabile disponibile al team | Endpoint vLLM della DGX Spark, configurato tramite `JUDGE_BASE_URL` e `JUDGE_MODEL` |
+| Test runner | Computer di sviluppo | DGX Spark, stessa macchina dell’app |
+| Judge | Provider esterno (OpenRouter) | Provider esterno (OpenRouter) |
 
 Il judge è un servizio esterno chiamato dal test runner
 dopo l’esecuzione della suite HTTP. Non fa parte
-dell’assistente durante le chat e non viene incluso
-nell’immagine Docker dell’applicazione.
+dell’assistente e non viene incluso nell’immagine Docker.
 
 Il giorno della prova si impostano gli endpoint vLLM
-della DGX per generazione, embeddings e judge, senza
-cambiare il codice. Il runner usa `JUDGE_BASE_URL`
-e `JUDGE_MODEL` per chiamare il modello di valutazione.
+della DGX per generazione ed embeddings, senza cambiare
+il codice. Il test runner gira sulla stessa DGX e legge
+il registro eventi dalla cartella dati montata.
 
 ### Gestione delle credenziali
 
@@ -225,8 +226,8 @@ Avviare il server HTTP dentro il container
 su un’interfaccia raggiungibile dall’esterno
 del container.
 
-Il server deve esporre le API e la GUI realizzate
-nella fase 6.
+Il server deve esporre le API realizzate nelle fasi 2–5
+(e la GUI, se la Fase 8 è già stata fatta).
 
 ### 5. Costruire l’immagine ARM64
 
@@ -247,6 +248,9 @@ Avviare il container passando:
 - Le eventuali credenziali necessarie.
 - Una directory dati inizialmente vuota.
 - L’URL e il token del servizio casi dummy.
+
+Il servizio dummy può avere un suo piccolo Dockerfile,
+così sulla DGX si avvia nello stesso modo dell’app.
 
 Avviare separatamente il servizio dummy
 e verificare che sia raggiungibile dal container.
@@ -337,7 +341,7 @@ raggiungere i modelli configurati.**
 ### Confini dello smoke check
 
 La suite di accettazione più ampia resta quella
-prevista nella fase 8.
+della fase 6.
 
 Comprenderà anche:
 
@@ -370,7 +374,7 @@ orchestratore Docker solo per il deploy.
 - [ ] L’immagine viene costruita per `linux/arm64`.
 - [ ] Le dipendenze vengono installate dal lockfile.
 - [ ] L’immagine contiene il codice dell’app.
-- [ ] L’immagine contiene i file statici della GUI.
+- [ ] L’immagine contiene i file statici della GUI, se esistono.
 - [ ] L’immagine contiene i componenti OCR necessari.
 - [ ] I modelli OCR sono verificati tramite gli hash previsti.
 - [ ] L’OCR non richiede il download dei modelli al primo avvio.
@@ -403,6 +407,7 @@ orchestratore Docker solo per il deploy.
 - [ ] La citazione contiene il `document_id` atteso.
 - [ ] La citazione contiene il numero di pagina atteso.
 - [ ] L’esito dello smoke check viene documentato.
+- [ ] La suite della Fase 6 gira contro l’app nel container.
 
 ## Documentazione della verifica
 
@@ -426,6 +431,94 @@ Le informazioni da conservare sono:
 Non devono essere documentati token, chiavi
 o altre credenziali reali.
 
+## Presentazione
+
+Le slide usano i risultati della suite della Fase 6
+eseguita contro l’app nel container.
+
+La presentazione deve essere composta da **due slide**
+oppure da un visual equivalente di una pagina.
+
+Il team ha cinque minuti prima del deploy.
+
+### Slide 1 — Flusso della richiesta
+
+La prima slide deve mostrare il funzionamento
+dell’assistente attraverso un esempio concreto.
+
+Il flusso comprende:
+
+1. Caricamento della policy.
+2. Ricerca delle indicazioni nei documenti.
+3. Verifica del caso tramite il servizio casi.
+4. Separazione tra dato confermato e dato ignoto.
+5. Preparazione della proposta di una nota.
+6. Scelta del collega tra conferma e annullamento.
+7. Eventuale salvataggio dopo la conferma.
+
+Il messaggio principale della slide è:
+
+**L’assistente consulta le fonti, distingue i fatti
+dalle informazioni mancanti e non esegue scritture
+senza autorizzazione.**
+
+### Slide 2 — Prove e risultati
+
+La seconda slide deve mostrare:
+
+- Il comando unico di accettazione.
+- La configurazione della baseline.
+- I risultati dei sette casi.
+- Gli esiti delle rubriche.
+- I tempi di chat e ingestion.
+- L’esito dei gate di rilascio.
+- Una prova concreta, come una trascrizione
+  o uno screenshot.
+
+Il messaggio principale della slide è:
+
+**Il comportamento dell’applicazione è dimostrato
+attraverso richieste HTTP, risposte osservabili
+e verifica dei dati effettivamente salvati.**
+
+### Organizzazione dei cinque minuti
+
+Una possibile distribuzione del tempo è:
+
+| Tempo | Contenuto |
+| --- | --- |
+| 0:00–0:30 | Obiettivo dell’applicazione. |
+| 0:30–2:30 | Flusso della richiesta e funzionamento dell’assistente. |
+| 2:30–4:30 | Baseline, risultati ed evidenze. |
+| 4:30–5:00 | Gate di rilascio ed esito complessivo. |
+
+La distribuzione dei tempi è indicativa e serve
+a mantenere la presentazione entro il limite previsto.
+
+### Esecuzione dopo la presentazione
+
+Dopo la presentazione, si esegue la stessa suite
+contro gli endpoint ospitati, con URL e token
+forniti per l’evento.
+
+Non si modifica la logica dei casi di accettazione
+per adattarla ai risultati ottenuti.
+
+Se l’esito è un no-go, il materiale di presentazione
+deve permettere di mostrare quale requisito
+o gate non è stato superato.
+
+### Verifica della presentazione
+
+- [ ] Sono disponibili due slide o un visual equivalente.
+- [ ] Il flusso della richiesta è rappresentato chiaramente.
+- [ ] Il comando unico è riportato.
+- [ ] La baseline è riportata.
+- [ ] I risultati dei casi sono riportati.
+- [ ] È presente almeno un’evidenza concreta.
+- [ ] Gli esiti dei gate sono riportati.
+- [ ] La presentazione rientra nei cinque minuti.
+
 ## Risultato e confini della fase
 
 La fase 7 è completata quando:
@@ -438,6 +531,8 @@ La fase 7 è completata quando:
 - Lo smoke check con indice vuoto viene superato.
 - Lo smoke check con documento caricato viene superato.
 - La configurazione effettiva e gli esiti sono documentati.
+- Le due slide sono pronte.
+- `/code-review` non segnala problemi.
 
 Il principio fondamentale della fase è:
 

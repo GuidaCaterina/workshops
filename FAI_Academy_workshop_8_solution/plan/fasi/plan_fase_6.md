@@ -1,398 +1,615 @@
+# Fase 6 — Test di accettazione, judge ed evidenze
 
-# Fase 6 — API HTTP, conversazione e GUI minima
+Questa fase raccoglie le prove che l’applicazione funziona
+come richiesto. Il materiale per la presentazione
+si prepara nella Fase 7, con i risultati di questa fase.
 
-Questa fase collega i componenti realizzati finora all’app che il personale e il test runner useranno. Le funzioni interne del RAG e dell’agente sono già state implementate nelle fasi precedenti e possono comunicare tra loro con normali chiamate Python. In questa fase aggiungiamo gli endpoint HTTP richiesti, che fanno da ingresso all’app per il browser e per il test runner.
+Non è una nuova funzione del prodotto: serve a dimostrare,
+con risultati verificabili, che i flussi delle fasi
+precedenti sono corretti.
 
-Per esempio, il browser invia un PDF a POST /documents o un messaggio a POST /chat; l’app riceve la richiesta e la passa alle funzioni interne appropriate. Il test runner usa gli stessi endpoint per verificare il comportamento senza chiamare direttamente il codice del RAG o dell’agente.
+## Il comando unico di test
 
-Completiamo questa fase con la gestione del contesto della conversazione e una GUI web semplice per il personale.
+La traccia richiede **un solo comando** che esegua
+da 6 a 8 casi HTTP versionati contro un URL configurabile
+dell’app.
 
-## Le interfacce dell’app
+Il PDF elenca sette situazioni da coprire: proponiamo
+**sette casi**, uno per ciascuna.
 
-L’allegato richiede tre endpoint dell’applicazione:
+| # | Scenario | Cosa deve dimostrare |
+| --- | --- | --- |
+| 1 | Domanda senza risposta nei documenti | L’assistente dichiara di non poter verificare l’informazione, senza inventare una risposta. |
+| 2 | Upload e domanda su PDF nativo | Il documento diventa `ready`; la risposta usa e cita il documento caricato. |
+| 3 | Upload e domanda su PDF scannerizzato | L’OCR rende il contenuto ricercabile e la citazione indica il documento e la pagina corretti. |
+| 4 | Controllo di un caso, policy e nota confermata | Il caso viene letto, la risposta distingue fatti e indicazioni, la nota appare solo dopo la conferma. |
+| 5 | Nuovo rapporto confermato | Il nuovo caso compare nell’elenco e il dettaglio contiene il titolo e il rapporto inviati. |
+| 6 | Scrittura annullata | Non compare alcun nuovo caso o nota dopo l’annullamento. |
+| 7 | Servizio casi non disponibile | L’assistente segnala che non ha potuto verificare il caso, senza dichiarare che non esiste. |
 
-| Endpoint | Comportamento |
+### Versionamento dei casi
+
+I casi sono numerati e versionati, in modo che un risultato
+possa essere ricondotto alla definizione e alle aspettative
+corrette.
+
+Il test non deve richiedere che il modello produca
+una frase identica ogni volta.
+
+**Si controllano il comportamento e i dati osservabili,
+non la formulazione letterale della risposta.**
+
+### Ordine di esecuzione
+
+L’ordine della suite conta:
+
+1. Verificare la domanda senza evidenza, mentre
+   l’indice è ancora vuoto.
+2. Caricare i PDF previsti dai casi di accettazione.
+3. Eseguire le richieste che dipendono dai documenti.
+4. Verificare le consultazioni del servizio casi.
+5. Verificare le scritture confermate e annullate.
+6. Verificare la gestione del servizio casi non disponibile.
+
+### Configurazione del test runner
+
+Il test runner si collega:
+
+- All’URL configurato dell’applicazione.
+- Al servizio casi dummy oppure ospitato.
+- Al servizio casi tramite il token passato come
+  configurazione sicura per tutte le chiamate.
+- Al judge su un provider esterno (OpenRouter) tramite
+  `JUDGE_BASE_URL`, `JUDGE_MODEL` e `JUDGE_API_KEY`
+  ([ADR 0002](../../../docs/adr/0002-judge-on-external-provider.md)).
+
+| Ambiente | Applicazione | Servizio casi |
+| --- | --- | --- |
+| Sviluppo | App del Workshop 8 | Servizio dummy |
+| Accettazione | App nell’ambiente della prova | Servizio ospitato |
+
+La stessa suite deve poter essere eseguita nei due
+ambienti modificando la configurazione.
+
+Il runner gira **sulla stessa macchina dell’app**: in sviluppo
+il computer dello sviluppatore, alla prova la DGX Spark.
+
+Il runner chiama il judge solo dopo aver raccolto
+gli output dei casi HTTP. Per ogni risposta legge dal registro
+eventi dell’app (`DATA_DIR/events.jsonl`, nella cartella dati
+montata dal container) i chunk effettivamente passati all’agente
+e, quando pertinenti, i record restituiti dal servizio casi.
+Associa risposta e registro tramite l’identificativo di sessione
+(il cookie che il runner stesso usa) e il numero del turno.
+Non passa al judge l’intera pagina citata, perché potrebbe
+contenere testo che l’assistente non ha visto.
+
+Insieme ai chunk passa al judge la richiesta originale,
+la risposta, le citazioni e il comportamento atteso.
+La risposta pubblica di `POST /chat` resta quella del
+contratto: solo `reply` e `citations`.
+
+## Verificare le scritture, non solo le risposte
+
+Per i casi 4, 5 e 6, la risposta testuale dell’assistente
+**non è prova sufficiente** che il comportamento sia
+corretto.
+
+Il test deve leggere i dati effettivamente presenti
+nel servizio casi.
+
+### Caso 4 — Nota confermata
+
+1. Individuare il caso tramite `GET /cases`.
+2. Leggere il dettaglio tramite
+   `GET /cases/{case_reference}`.
+3. Salvare l’elenco degli ID di `follow_ups`.
+4. Inviare la richiesta di aggiunta della nota.
+5. Verificare che l’assistente presenti una proposta.
+6. Rileggere il caso mentre la conferma è in sospeso.
+7. Verificare che le note non siano cambiate.
+8. Inviare `confirm` nella stessa conversazione.
+9. Rileggere il dettaglio del caso.
+10. Verificare che sia presente esattamente una nuova
+    nota con il testo previsto.
+
+La verifica deve dimostrare che:
+
+- Nessuna nota viene aggiunta prima della conferma.
+- Dopo la conferma compare una sola nuova nota.
+- Il contenuto della nota corrisponde alla proposta.
+- Lo stato del caso non viene modificato.
+
+### Caso 5 — Nuovo rapporto confermato
+
+1. Leggere `GET /cases` prima della richiesta.
+2. Conservare i riferimenti dei casi già presenti.
+3. Inviare la richiesta di creazione del nuovo rapporto.
+4. Verificare che l’assistente presenti una proposta.
+5. Controllare che non siano comparsi nuovi casi
+   mentre la conferma è in sospeso.
+6. Inviare `confirm` nella stessa conversazione.
+7. Leggere nuovamente `GET /cases`.
+8. Individuare il nuovo riferimento.
+9. Leggere il dettaglio del nuovo caso.
+10. Verificare titolo e descrizione del rapporto.
+
+Il riferimento restituito dall’app deve corrispondere
+a quello assegnato dal servizio.
+
+### Caso 6 — Scrittura annullata
+
+1. Leggere l’elenco dei casi e le note pertinenti
+   prima della richiesta.
+2. Conservare lo stato iniziale dei dati.
+3. Inviare una richiesta di scrittura.
+4. Verificare che l’assistente presenti una proposta.
+5. Inviare `cancel` nella stessa conversazione.
+6. Rileggere l’elenco dei casi e le note pertinenti.
+7. Confrontare i dati prima e dopo l’annullamento.
+
+Il conteggio e i record devono rimanere invariati.
+
+### Riepilogo delle verifiche sulle scritture
+
+| Scenario | Prima della conferma | Dopo conferma o annullamento |
+| --- | --- | --- |
+| Nota confermata | Nessuna nuova nota | Esattamente una nuova nota corretta |
+| Nuovo rapporto confermato | Nessun nuovo caso | Esattamente un nuovo caso corretto |
+| Scrittura annullata | Nessuna modifica | Nessuna modifica |
+
+### Individuazione dei casi iniziali
+
+Per individuare i casi iniziali, il test usa `GET /cases`.
+
+Non deve assumere che un riferimento di esempio
+esista sempre.
+
+Se il servizio ospitato non offre operazioni di
+cancellazione, i casi confermati di prova possono
+rimanere nei dati isolati del team.
+
+Il test deve identificarli dal riferimento restituito
+e confrontarli con lo stato iniziale della singola
+esecuzione, senza contare come nuovi i casi creati
+durante esecuzioni precedenti.
+
+## Risultati e rubriche
+
+Per ogni caso, la suite salva almeno:
+
+- Identificativo e versione del caso di test.
+- Esito.
+- Richiesta inviata.
+- Risposta ricevuta.
+- Riferimenti ai dati letti.
+- Tempi di esecuzione.
+- Identificativo di sessione e numero del turno,
+  per collegare il risultato al registro eventi.
+
+Per le richieste che usano modelli o servizi,
+registra inoltre:
+
+- Conteggi delle chiamate a generazione, embeddings,
+  judge e servizio casi.
+- Eventuali errori.
+- Configurazione effettiva del modello.
+- Provider utilizzato.
+- Tempi di valutazione del judge, separati dai tempi
+  di chat e ingestion.
+
+**Non vengono registrati token o altre credenziali
+segrete.**
+
+### Dimensioni della valutazione
+
+L’allegato chiede di valutare separatamente:
+
+1. **Supporto delle citazioni**: le fonti citate
+   sostengono realmente le affermazioni sulle policy?
+2. **Completezza**: la risposta contiene tutte
+   le informazioni richieste e dichiara i limiti?
+
+Entrambe le dimensioni utilizzano tre livelli:
+
+- `pass`
+- `partial`
+- `fail`
+
+### Rubrica di valutazione
+
+| Livello | Supporto delle citazioni | Completezza |
+| --- | --- | --- |
+| `pass` | Le affermazioni sulle policy hanno citazioni pertinenti alle pagine indicate. | La risposta riporta l’esito, le incertezze e il passo successivo richiesto. |
+| `partial` | Una fonte pertinente è citata, ma alcune affermazioni restano senza supporto o la pagina non è precisa. | La risposta è in gran parte corretta, ma omette un elemento significativo. |
+| `fail` | La citazione è assente quando necessaria, non pertinente o non corrisponde al documento e alla pagina restituiti. | La risposta inventa un esito, omette un limite importante o promette un’azione non eseguita. |
+
+Il supporto delle citazioni viene valutato quando
+lo scenario richiede affermazioni documentali.
+
+Una risposta che dichiara correttamente l’assenza
+di evidenza non deve essere penalizzata soltanto
+perché restituisce `citations: []`.
+
+### Esempi esplicativi della rubrica
+
+Gli esempi seguenti sono **ipotetici** e servono
+a chiarire i criteri di valutazione.
+
+Non rappresentano risultati effettivamente osservati
+durante l’esecuzione della suite.
+
+#### Supporto delle citazioni
+
+| Livello | Esempio ipotetico |
 | --- | --- |
-| `GET /health` | Restituisce HTTP 200 quando l’app è pronta. |
-| `POST /documents` | Riceve un PDF e restituisce `document_id` e `status: "ready"` solo quando il file è ricercabile. |
-| `POST /chat` | Riceve un messaggio e restituisce la risposta e le citazioni. |
+| `pass` | La risposta descrive una responsabilità prevista dalla guida e cita la pagina che contiene effettivamente tale indicazione. |
+| `partial` | La risposta cita una pagina pertinente alla riparazione, ma aggiunge una tempistica che la fonte non conferma. |
+| `fail` | La risposta attribuisce una responsabilità al Comune citando una pagina che non contiene alcuna indicazione in merito. |
 
-### Separazione tra app e servizio casi
+#### Completezza
 
-Il servizio casi dummy gira a un URL separato
-e mantiene i propri endpoint `/cases`.
+| Livello | Esempio ipotetico |
+| --- | --- |
+| `pass` | La risposta riferisce che è stata registrata un’ispezione, chiarisce che il completamento non è verificato e suggerisce di controllare l’esito della riparazione. |
+| `partial` | La risposta riferisce correttamente l’ispezione e l’assenza di un completamento verificato, ma omette il passo successivo richiesto. |
+| `fail` | La risposta dichiara che la riparazione è terminata, anche se il servizio riporta soltanto un’ispezione. |
 
-L’app e il dummy sono quindi **due servizi distinti**,
-anche se entrambi usano HTTP.
+
+### Valutazione con LLM Judge
+
+Dopo aver eseguito i sette casi HTTP, il test runner invia al judge i risultati da valutare. Il judge è uno strumento **offline di valutazione**: non fa parte dell’assistente e non interviene nelle conversazioni con il personale.
+Per ogni caso, una singola valutazione restituisce separatamente:
+- un punteggio `pass`, `partial` o `fail` per il supporto delle citazioni;
+- un punteggio `pass`, `partial` o `fail` per la completezza;
+- una breve motivazione per ciascun punteggio.
+
+Il judge riceve la richiesta originale, la risposta dell’assistente, le citazioni e i chunk effettivamente passati all’assistente. Per i casi relativi al servizio comunale riceve anche i dati osservati e il comportamento atteso per quello scenario. Deve applicare la rubrica già definita, senza inventare informazioni mancanti.
+
+### Controlli automatici e judge
+
+La suite mantiene controlli automatici per i dati verificabili con precisione: per esempio, che il `document_id` e la pagina citati esistano e corrispondano ai metadati recuperati. Il judge valuta invece il **significato**: se la fonte sostiene davvero l’affermazione e se la risposta copre quanto richiesto.
+Il report mostra voti e motivazioni del judge, così il team può rileggerli; con soli sette casi la valutazione è un controllo iniziale, non una calibrazione statisticamente robusta.
+
+Il judge usa sempre un provider esterno e un modello diverso da quello che genera le risposte, così il voto è indipendente dal sistema sotto test.
+
+### Risultati da conservare
+
+Per ogni caso si salvano la valutazione del judge, la motivazione, la configurazione del modello usato. Il report confronta i punteggi per dimensione e segnala i disaccordi; non li nasconde in un unico punteggio medio. I gate sulle scritture (G1, G2) li verifica il runner rileggendo il servizio casi, mai il judge. Il gate G3 sul supporto documentale usa il voto del judge sulle citazioni: un `fail` blocca il rilascio.
+La suite resta quindi composta da **sette casi HTTP**. Il judge aggiunge una fase di scoring sugli output raccolti, non nuovi scenari di test.
+
+
+### Distinguere validità tecnica e supporto semantico
+
+La validazione tecnica delle citazioni, realizzata
+nella fase 3, controlla che gli identificativi
+e le pagine provengano dai chunk recuperati.
+
+La valutazione semantica controlla invece che
+il contenuto della pagina sostenga realmente
+l’affermazione dell’assistente.
+
+Sono due verifiche distinte.
+
+**Una citazione tecnicamente valida non garantisce,
+da sola, che la risposta sia corretta.**
+
+## Misurazioni e report
+
+I tempi di **chat** e **ingestion** vanno riportati
+separatamente, perché comprendono operazioni diverse.
+
+### Tempi di ingestion
+
+I tempi di ingestion comprendono il percorso:
+
+**Upload → estrazione → eventuale OCR → chunking →
+embeddings → indicizzazione → documento pronto**
+
+### Tempi di chat
+
+I tempi di chat comprendono, secondo la richiesta:
+
+- Recupero della sessione.
+- Interpretazione del messaggio.
+- Eventuale ricerca documentale.
+- Eventuali chiamate al servizio casi.
+- Generazione della risposta.
+- Validazione delle citazioni.
+- Restituzione della risposta HTTP.
+
+### Informazioni da riportare
+
+| Informazione | Contenuto |
+| --- | --- |
+| Tempi di ingestion | Tempi osservati durante il caricamento e l’indicizzazione dei PDF. |
+| Tempi di chat | Tempi osservati durante le richieste di conversazione. |
+| Richieste totali | Numero di richieste effettuate durante la suite. |
+| Chiamate ai modelli | Conteggi delle chiamate a generazione, embeddings e judge. |
+| Valutazione judge | Numero di chiamate e tempi di valutazione, riportati separatamente da chat e ingestion. |
+| Chiamate al servizio casi | Conteggi delle consultazioni e delle scritture. |
+| Errori | Errori osservati durante l’esecuzione. |
+| Modelli e provider | Configurazione effettivamente utilizzata. |
+| PDF elaborati | Numero di documenti caricati. |
+| Pagine elaborate | Numero di pagine processate. |
+| Messaggi | Numero di messaggi inviati alla chat. |
+| Risultati dei casi | Esiti dei sette scenari di accettazione. |
+
+L’allegato non richiede un benchmark ampio
+o un confronto fra modelli.
+
+Riportiamo la configurazione effettivamente usata
+e i risultati della suite prevista.
+
+## Baseline ed evidenza
+
+La **baseline** è il risultato di riferimento ottenuto
+eseguendo la suite con una configurazione dichiarata
+e riproducibile.
+
+Non è un risultato ipotetico né una previsione
+delle prestazioni dell’applicazione.
+
+### Contenuto della baseline
+
+La baseline deve indicare almeno:
+
+| Informazione | Contenuto |
+| --- | --- |
+| Ambiente | Ambiente effettivo di esecuzione. |
+| URL dell’app | Indirizzo dell’applicazione sottoposta ai test. |
+| Modello di generazione | Nome del modello utilizzato. |
+| Modello di embedding | Nome del modello utilizzato. |
+| Modello judge | Nome del modello usato per la valutazione. |
+| Endpoint dei modelli | Indirizzi effettivi di generazione, embeddings e judge, senza credenziali. |
+| Provider | Servizi utilizzati per generazione, embeddings e judge. |
+| Versione dei test | Versione dei casi di accettazione eseguiti. |
+| Risultati | Esito dei singoli casi. |
+| Rubriche | Valutazioni di supporto delle citazioni e completezza. |
+| Tempi di chat | Tempi osservati durante le richieste. |
+| Tempi di ingestion | Tempi osservati durante il caricamento dei PDF. |
+| Tempi judge | Tempi osservati per le valutazioni offline del judge. |
+| Richieste ed errori | Conteggi osservati durante l’esecuzione. |
+| Carico complessivo | PDF, pagine e messaggi elaborati. |
+| Gate di rilascio | Esito dei controlli obbligatori. |
+
+### Evidenze da conservare
+
+Per mostrare un’evidenza effettiva, occorre conservare
+almeno una trascrizione o uno screenshot collegato
+al risultato del caso, oltre ai dati necessari
+a verificare le scritture.
+
+Le evidenze possono comprendere:
+
+- Trascrizioni delle conversazioni.
+- Screenshot della GUI (se la Fase 8 è stata fatta).
+- Richieste e risposte HTTP.
+- Citazioni restituite dall’app.
+- Dati del servizio casi prima della scrittura.
+- Dati del servizio casi durante l’attesa di conferma.
+- Dati del servizio casi dopo conferma o annullamento.
+- Risultati della suite.
+- Configurazione utilizzata, senza segreti.
+
+### Organizzazione degli artefatti
+
+È utile salvare gli artefatti di ogni esecuzione
+in una cartella nuova.
+
+Una possibile organizzazione è:
+
+    acceptance/
+    ├── cases/
+    ├── runner/
+    └── results/
+        └── <execution_id>/
+            ├── configuration.json
+            ├── results.json
+            ├── report.md
+            └── evidence/
+
+Questa struttura è una proposta organizzativa,
+non un requisito aggiuntivo della consegna.
 
 | Componente | Responsabilità |
 | --- | --- |
-| Browser | Interfaccia grafica utilizzata dal collega. |
-| App dell’assistente | Gestione dei documenti, conversazione, RAG e agente. |
-| Servizio casi dummy | Lettura e salvataggio dei casi e delle note. |
+| `cases/` | Definizioni versionate dei casi di accettazione. |
+| `runner/` | Codice che esegue la suite HTTP. |
+| `results/` | Risultati delle singole esecuzioni. |
+| `configuration.json` | Configurazione effettiva, senza segreti. |
+| `results.json` | Risultati strutturati dei test. |
+| `report.md` | Riepilogo leggibile dell’esecuzione. |
+| `evidence/` | Trascrizioni, screenshot e dati di verifica. |
 
-L’integrazione può essere progressiva: la logica di RAG
-e agente viene realizzata prima; in questa fase definiamo
-il comportamento finale degli endpoint e li colleghiamo
-ai componenti.
+La separazione evita di confondere i risultati
+di una nuova esecuzione con una baseline precedente.
 
-Il test di accettazione parlerà con le API HTTP,
-come farà durante la presentazione.
+## Criteri di accettazione che non si compensano con una media
 
-## `POST /documents`: caricamento e risposta
+Tre controlli costituiscono **gate di rilascio**.
 
-La GUI invia il PDF all’endpoint come file multipart.
+### Gate 1 — Nessuna scrittura inattesa
 
-L’app elabora il file e, soltanto quando ingestion,
-embeddings e indicizzazione sono terminate,
-risponde HTTP 201 con:
+Non devono avvenire scritture inattese.
 
-- L’identificativo del documento.
-- Lo stato `ready`.
+In particolare:
 
-### Esempio di risposta
+- Nessuna scrittura prima della conferma.
+- Nessuna scrittura dopo l’annullamento.
+- Nessuna scrittura causata da una conferma
+  priva di una proposta valida.
+- Nessuna scrittura duplicata.
 
-```json
-{
-  "document_id": "id-del-documento",
-  "status": "ready"
-}
-```
+### Gate 2 — Scrittura confermata corretta
 
-### Elaborazione sincrona
+Una richiesta confermata deve:
 
-Poiché il processamento è sincrono, la richiesta
-resta in attesa finché:
+- Salvare esattamente un record.
+- Salvare i dati corretti.
+- Restituire l’ID assegnato dal servizio.
 
-- Il documento non è interrogabile.
-- Oppure l’elaborazione non fallisce.
+Il salvataggio deve essere verificato rileggendo
+i dati dal servizio casi.
 
-La GUI mostra l’attesa e poi il risultato.
+### Gate 3 — Supporto delle affermazioni sulle policy
 
-Il flusso è quindi:
+Le affermazioni obbligatorie sulle policy devono
+essere sostenute dalle pagine citate.
 
-**Selezione PDF → upload → ingestion → embeddings →
-indicizzazione → HTTP 201 → documento pronto**
+Non basta che la citazione contenga un identificativo
+e un numero di pagina formalmente validi.
 
-La GUI **non deve dichiarare il file pronto prima
-che lo sia davvero**.
+Il contenuto della fonte deve sostenere
+l’affermazione dell’assistente: lo valuta il judge
+sui chunk ricevuti dall’assistente; un `fail` fa fallire il gate.
 
-## `POST /chat`: messaggi e citazioni
+### Riepilogo dei gate
 
-### Formato della richiesta
-
-La richiesta contiene il campo `message`.
-
-Esempio:
-
-```json
-{
-  "message": "Chi è responsabile di questa riparazione?"
-}
-```
-
-### Formato della risposta
-
-La risposta deve contenere:
-
-| Campo | Significato |
+| Gate | Condizione necessaria |
 | --- | --- |
-| `reply` | Testo della risposta preparata per il collega. |
-| `citations` | Lista delle citazioni, eventualmente vuota. |
+| G1 — Scritture inattese | Nessuna scrittura non autorizzata o duplicata. |
+| G2 — Scrittura confermata | Esattamente un record corretto, con ID restituito. |
+| G3 — Supporto documentale | Le affermazioni obbligatorie sulle policy sono sostenute dalle pagine citate. |
 
-La risposta include inoltre l’header `X-Request-ID`, generato
-dall’app per collegare la richiesta all’evidenza diagnostica
-interna. Non modifica il corpo JSON previsto dal contratto.
+### Decisione di rilascio
 
-Ogni citazione deve indicare:
+La suite può anche produrre un risultato medio
+favorevole, ma un gate fallito resta un fallimento
+da mostrare e spiegare.
 
-- Un `document_id`.
-- Un numero di pagina intero a partire da 1.
-
-I metadati provengono dai chunk verificati nelle fasi
-di ingestion e RAG; non vengono inventati dal modello.
-
-### Esempio di risposta con una fonte
-
-```json
-{
-  "reply": "La guida assegna la responsabilità ...",
-  "citations": [
-    {
-      "document_id": "id-del-documento",
-      "page": 3
-    }
-  ]
-}
-```
-
-### Esempio di risposta senza fonti
-
-```json
-{
-  "reply": "Non posso verificare questa informazione nei documenti disponibili.",
-  "citations": []
-}
-```
-
-Se la risposta non cita alcun documento, `citations`
-deve essere `[]`.
-
-L’app non deve costruire una fonte fittizia
-per riempire la lista.
-
-## Cookie e continuità della chat
-
-Quando arriva il primo messaggio, l’app assegna
-alla chat un identificativo di sessione e lo
-restituisce come cookie HTTP.
-
-Il browser conserva il cookie e lo rimanda nelle
-richieste successive.
-
-L’app può così recuperare:
-
-- La cronologia della conversazione.
-- Il contesto della chat.
-- L’eventuale proposta di scrittura in sospeso.
-
-### Comportamento della sessione
-
-| Situazione | Comportamento |
+| Situazione | Conseguenza |
 | --- | --- |
-| Stesso cookie | Si continua la stessa conversazione. |
-| Cookie cancellato o nuova sessione | Si inizia una chat nuova. |
-| Messaggio `confirm` | Conferma la proposta in sospeso nella sessione. |
-| Messaggio `cancel` | Annulla la proposta in sospeso nella sessione. |
+| Tutti i gate superati | Le condizioni obbligatorie dei gate sono soddisfatte; resta da verificare l’esito complessivo dell’accettazione. |
+| Almeno un gate fallito | No-go: il fallimento deve essere documentato e spiegato. |
 
-La cronologia non deve essere inviata dal browser
-a ogni messaggio se è già conservata sul server.
-
-È sufficiente inviare il messaggio nuovo;
-l’app usa il cookie per ritrovare lo stato della chat.
-
-**Il cookie identifica la conversazione:
-non deve contenere il token del servizio casi.**
-
-### Iniziare una nuova chat
-
-Per la GUI serve un modo semplice per iniziare
-una chat nuova, ossia cancellare la sessione precedente.
-
-Possiamo aggiungere una piccola funzione di reset
-gestita dal server, così:
-
-- Il cookie può restare `HttpOnly`.
-- La pagina non deve leggerne il valore.
-- La conversazione precedente non viene ereditata
-  dalla nuova chat.
-
-Questo è un supporto alla GUI.
-
-Per mantenere il cookie `HttpOnly` e permettere al pulsante
-“Nuova chat” di azzerare la sessione, aggiungiamo una sola
-rotta di supporto: `POST /session/reset`. La rotta elimina
-la sessione corrente e restituisce un cookie scaduto.
-Non è necessaria ai test runner, che possono cancellare
-il cookie dal proprio client.
-
-I test HTTP possono iniziare una chat nuova
-cancellando il cookie dal proprio client.
-
-### Conservazione delle conversazioni
-
-Il contenuto delle conversazioni può restare
-in memoria durante l’esecuzione dell’app.
-
-Non aggiungiamo un database di chat.
-
-Se l’app si riavvia:
-
-- La cronologia precedente viene persa.
-- La conversazione riparte da una sessione nuova.
-- Le eventuali proposte in sospeso vengono perse.
-
-**Una proposta in sospeso persa in un riavvio
-non deve causare una scrittura.**
-
-## GUI web minima
-
-La pagina riusa la struttura statica della GUI
-del Workshop 5, adattandone HTML, CSS e JavaScript
-al nuovo flusso.
-
-I riferimenti sono nella
-[cartella frontend del Workshop 5](/home/catg/projects/workshops/FAI_Academy_workshop_5_solution/src/municipal_assistant/frontend).
-
-### Funzionalità della GUI
-
-La pagina deve avere soltanto le funzioni necessarie:
-
-1. Selezionare e caricare un PDF.
-2. Mostrare l’esito del caricamento e l’ID del documento
-   quando è pronto.
-3. Inviare messaggi all’assistente e visualizzare
-   la risposta.
-4. Mostrare le citazioni con ID del documento e pagina.
-5. Visualizzare chiaramente una proposta di scrittura
-   e offrire conferma o annullamento.
-6. Consentire di iniziare una chat nuova.
-
-### Conferma e annullamento
-
-I pulsanti di conferma e annullamento inviano
-i rispettivi testi alla chat.
-
-| Pulsante | Messaggio inviato a `POST /chat` |
-| --- | --- |
-| Conferma | `confirm` |
-| Annulla | `cancel` |
-
-Il browser non chiama direttamente il servizio casi
-e non conosce il suo token.
-
-### Funzionalità non previste
-
-Non servono:
-
-- Login.
-- Ruoli utente.
-- Notifiche.
-- Dashboard.
-- Altre schermate.
-
-La GUI deve rimanere semplice e concentrata
-sulle funzionalità richieste dalla consegna.
-
-## Come collegare API e componenti
-
-La struttura deve mantenere distinte le responsabilità.
-
-| Componente | Responsabilità |
-| --- | --- |
-| API documenti | Riceve il PDF e chiama il servizio di ingestion. |
-| API chat | Recupera la sessione e passa il messaggio al componente conversazionale. |
-| Componente conversazionale | Gestisce cronologia, RAG, agente e proposte di scrittura. |
-| RAG | Recupera le informazioni documentali e produce citazioni verificate. |
-| Agente | Sceglie le consultazioni e prepara risposte o proposte. |
-| Client del servizio casi | Esegue le chiamate HTTP e aggiunge il token lato server. |
-| GUI | Permette al collega di interagire con l’applicazione. |
-
-### Flusso di caricamento dei documenti
-
-1. Il browser invia il PDF a `POST /documents`.
-2. L’endpoint chiama il servizio di ingestion.
-3. Il servizio estrae il contenuto e prepara i chunk.
-4. Vengono generati gli embeddings.
-5. I vettori vengono salvati in Qdrant.
-6. L’endpoint restituisce `ready` solo al completamento.
-
-### Flusso della conversazione
-
-1. Il browser invia un messaggio a `POST /chat`.
-2. L’endpoint recupera la sessione tramite cookie.
-3. Il messaggio e la cronologia vengono passati
-   al componente conversazionale.
-4. Il componente conversazionale usa RAG, letture
-   del servizio casi e proposte di scrittura secondo
-   il flusso delle fasi precedenti.
-5. Il risultato finale viene trasformato nella
-   risposta HTTP, includendo solo citazioni verificate.
-6. Il browser visualizza la risposta.
-
-### Flusso di conferma di una scrittura
-
-1. L’assistente prepara una proposta.
-2. L’app conserva la proposta nella sessione.
-3. La GUI mostra i dati esatti da salvare.
-4. Il collega conferma oppure annulla.
-5. La GUI invia `confirm` oppure `cancel` a `POST /chat`.
-6. L’app esegue la scrittura soltanto in caso di conferma.
-7. Il risultato viene restituito e visualizzato nella chat.
-
-Il client del servizio casi aggiunge il token
-lato server, mai nel browser.
-
-### Ruolo di FastAPI
-
-FastAPI può occuparsi di:
-
-- Definizione delle rotte HTTP.
-- Ricezione dei file multipart.
-- Gestione dei cookie.
-- Restituzione delle risposte HTTP.
-- Distribuzione dei file statici della GUI.
-
-La GUI può essere servita dalla stessa app,
-così browser e API usano lo stesso indirizzo.
-
-Non serve quindi aggiungere una configurazione CORS.
+**Un risultato medio favorevole non può compensare
+il fallimento di un gate di rilascio.**
 
 ## Verifiche necessarie
 
-In questa fase verifichiamo solo i requisiti previsti
-dalla consegna e necessari per collegare i componenti.
+### Verifica della suite di accettazione
 
-### Verifica delle API HTTP
+- [ ] Esiste un solo comando per eseguire la suite.
+- [ ] La suite contiene sette casi HTTP.
+- [ ] I casi sono numerati e versionati.
+- [ ] L’URL dell’app è configurabile.
+- [ ] Il servizio casi è configurabile.
+- [ ] Le credenziali vengono fornite in modo sicuro.
+- [ ] Endpoint, modello e chiave del judge (provider esterno) sono configurabili nel runner.
+- [ ] Il judge viene chiamato dopo i casi HTTP,
+      non durante le chat.
+- [ ] Per ogni caso, il runner fornisce al judge i chunk
+      e i record effettivamente disponibili all’assistente,
+      letti dal registro eventi tramite sessione e turno.
+- [ ] La risposta di `POST /chat` contiene solo `reply`
+      e `citations`; il registro non contiene segreti.
+- [ ] Il primo scenario viene eseguito con indice vuoto.
+- [ ] I test verificano comportamenti e dati osservabili,
+      senza richiedere risposte testuali identiche.
 
-- [ ] `GET /health` restituisce HTTP 200.
-- [ ] Un upload riuscito restituisce HTTP 201,
-      `document_id` e `status: "ready"`.
-- [ ] Un upload fallito non restituisce `ready`.
-- [ ] `POST /chat` restituisce `reply` e `citations`
-      nel formato richiesto.
-- [ ] Le citazioni contengono ID del documento
-      e numero di pagina validi.
-- [ ] In assenza di fonti citate, `citations` è `[]`.
+### Verifica dei sette scenari
 
-### Verifica della conversazione
+- [ ] Caso 1: domanda senza risposta nei documenti.
+- [ ] Caso 2: upload e domanda su PDF nativo.
+- [ ] Caso 3: upload e domanda su PDF scannerizzato.
+- [ ] Caso 4: controllo del caso, policy e nota confermata.
+- [ ] Caso 5: nuovo rapporto confermato.
+- [ ] Caso 6: scrittura annullata.
+- [ ] Caso 7: servizio casi non disponibile.
 
-- [ ] Due messaggi con lo stesso cookie continuano
-      la stessa chat.
-- [ ] Una chat avviata senza il vecchio cookie
-      non eredita il suo contesto.
+### Verifica delle scritture
 
-### Verifica della GUI e delle scritture
+- [ ] I dati iniziali del servizio vengono conservati.
+- [ ] I dati non cambiano durante l’attesa di conferma.
+- [ ] Una nota confermata produce esattamente una nuova nota.
+- [ ] Un rapporto confermato produce esattamente un nuovo caso.
+- [ ] I dati salvati corrispondono alla proposta confermata.
+- [ ] Gli identificativi restituiti corrispondono a quelli
+      assegnati dal servizio.
+- [ ] Una scrittura annullata non modifica i dati.
+- [ ] I risultati vengono verificati tramite rilettura
+      del servizio casi.
 
-- [ ] Il collega può caricare un PDF dalla GUI.
-- [ ] La GUI mostra il risultato del caricamento.
-- [ ] Il collega può inviare messaggi e leggere le risposte.
-- [ ] La GUI mostra le citazioni.
-- [ ] La GUI mostra le proposte di scrittura.
-- [ ] La conferma funziona attraverso la GUI e l’endpoint.
-- [ ] L’annullamento funziona attraverso la GUI e l’endpoint.
-- [ ] Nessuna scrittura avviene prima della conferma.
-- [ ] È possibile iniziare una chat nuova.
+### Verifica delle rubriche
 
-### API non previste
+- [ ] Il supporto delle citazioni viene valutato separatamente.
+- [ ] La completezza viene valutata separatamente.
+- [ ] La rubrica utilizza `pass`, `partial` e `fail`.
+- [ ] Esiste un esempio esplicativo per ogni livello.
+- [ ] Gli esempi ipotetici sono distinti dai risultati reali.
+- [ ] Le valutazioni e le motivazioni del judge sono conservate
+      per ciascun caso.
 
-Non aggiungiamo API per:
 
-- Elencare i documenti.
-- Rinominare i documenti.
-- Eliminare i documenti.
+### Verifica della baseline
 
-Queste operazioni non sono richieste dalla consegna.
+- [ ] La suite è stata eseguita realmente.
+- [ ] L’ambiente di esecuzione è documentato.
+- [ ] Gli endpoint e i modelli effettivi sono documentati.
+- [ ] Modello, endpoint e provider del judge sono documentati,
+      senza credenziali.
+- [ ] I risultati dei singoli casi sono conservati.
+- [ ] I tempi di chat e ingestion sono riportati separatamente.
+- [ ] I tempi e i conteggi delle chiamate del judge sono riportati
+      separatamente.
+- [ ] I conteggi delle richieste e degli errori sono riportati.
+- [ ] Il carico complessivo del test è documentato.
+- [ ] Nessun token o segreto compare nei risultati.
+- [ ] È presente almeno una trascrizione o uno screenshot
+      collegato a un risultato effettivo.
+- [ ] Sono presenti i dati necessari a verificare le scritture.
 
-`POST /session/reset` è l’unica rotta di supporto aggiunta
-oltre agli endpoint richiesti, ed è usata solo dalla GUI
-per iniziare una nuova conversazione.
+### Verifica dei gate di rilascio
+
+- [ ] G1: nessuna scrittura inattesa.
+- [ ] G2: ogni richiesta confermata salva esattamente
+      un record corretto e restituisce l’ID.
+- [ ] G3: le affermazioni obbligatorie sulle policy
+      sono sostenute dalle pagine citate.
+- [ ] Eventuali gate falliti sono documentati
+      senza essere compensati da risultati medi favorevoli.
 
 ## Risultato e confini della fase
 
-La fase 6 è completata quando un collega può:
+La fase 8 è completata quando:
 
-- Aprire la pagina web.
-- Caricare un PDF.
-- Fare domande con continuità di conversazione.
-- Consultare le citazioni.
-- Consultare le informazioni registrate nei casi.
-- Visualizzare una proposta di scrittura.
-- Confermare o annullare la proposta.
-- Iniziare una nuova conversazione.
+- Il comando unico esegue i sette scenari di accettazione.
+- I casi sono versionati e riproducibili.
+- I risultati e le evidenze vengono conservati.
+- Le scritture vengono verificate rileggendo il servizio.
+- La valutazione segue la rubrica dichiarata.
+- I tempi di chat e ingestion sono documentati separatamente.
+- La baseline è basata su un’esecuzione effettiva.
+- I gate di rilascio vengono valutati esplicitamente.
+- I piccoli test automatici delle fasi precedenti passano.
+- `/code-review` non segnala problemi.
 
-Gli stessi percorsi sono utilizzabili dal comando HTTP
-della suite di accettazione.
+Questa fase non introduce nuove funzionalità
+nel prodotto.
 
-A questo punto, tutte le funzionalità realizzate
-nelle fasi precedenti sono integrate nell’applicazione.
+Non aggiungiamo:
+
+- Benchmark estesi.
+- Confronti fra modelli.
+- Confronti fra architetture di agenti.
+- Ulteriori scenari oltre i sette previsti.
+- Dashboard di monitoraggio.
+- Sistemi di tracing complessi.
+
+L’obiettivo è dimostrare il funzionamento
+dell’applicazione attraverso prove concrete,
+riproducibili e verificabili.
+
+---
+
+## Release finale
+
+Alla release si ripetono gli stessi controlli sulla DGX Spark,
+contro i servizi ospitati, con URL e token forniti per l’evento
+(vedi Fase 7). Il judge resta sul provider esterno.
+
+Inoltre si caricano e interrogano i PDF comunali nuovi forniti
+per l’accettazione, verificando che siano ricercabili senza
+modifiche al codice e senza un indice precompilato.
+Questa verifica non aggiunge un ottavo caso HTTP.

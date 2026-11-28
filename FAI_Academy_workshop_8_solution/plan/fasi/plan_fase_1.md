@@ -112,16 +112,13 @@ associata al caso esistente.**
 
 ## Dati sintetici da predisporre
 
-Il dummy deve partire con almeno un caso di riparazione inventato,
-sufficiente per provare elenco, dettaglio e aggiunta di note.
+Il PDF chiede dati sintetici **ripristinabili** che includano almeno:
 
-Un buon caso iniziale potrebbe contenere:
-
-- Titolo e descrizione della riparazione.
-- Stato `repair_pending`.
-- Un’osservazione che segnala una visita di ispezione.
-- Nessuna registrazione che dica che la riparazione è completata.
-- Nessuna nota iniziale, oppure una nota sintetica se serve al test.
+- Un caso con un’ispezione registrata ma senza riparazione
+  completata (per esempio stato `repair_pending` e
+  un’osservazione che segnala la visita di ispezione).
+- Un caso con una nota (follow-up) già salvata.
+- Un modo per simulare il `503`.
 
 Questo consente di verificare una distinzione centrale
 della consegna:
@@ -129,11 +126,19 @@ della consegna:
 **Un’ispezione registrata non vuol dire che la riparazione
 sia stata completata.**
 
-Il dummy può assegnare al caso un riferimento, ma l’app non deve
+Il dummy può assegnare ai casi un riferimento, ma l’app non deve
 basarsi su un riferimento scritto a mano nel codice.
 
 Deve chiamare l’elenco dei casi e scoprire quali riferimenti
 sono disponibili.
+
+### Ripristino dei dati
+
+I dati sintetici partono da un file iniziale e si possono
+riportare allo stato di partenza, così i test sono ripetibili.
+Il modo più semplice è ricaricarli al riavvio del dummy;
+si può aggiungere una piccola rotta di reset riservata al dummy,
+che non fa parte del contratto del servizio ospitato.
 
 ## Operazioni che il dummy deve offrire
 
@@ -235,52 +240,59 @@ alcun record.
 
 ## Riutilizzo dai workshop precedenti
 
-Dal **Workshop 7** si può prendere come riferimento il modo
-in cui il codice separa le funzioni che chiamano le API
-dalle istruzioni dell’agente.
+Il punto di partenza è il **server del Workshop 7**
+(`FAI_Academy_workshop_7_solution/server/workshop_7_server/`).
+È un piccolo server FastAPI che legge casi inventati da un file
+JSON e li restituisce via HTTP, con modelli Pydantic per i dati,
+gestione uniforme degli errori (404, 422, 503) e test HTTP già
+scritti (`tests/test_http_acceptance.py`).
 
-Il codice del Workshop 7 parla però con un’altra API,
-che è di sola lettura: **non si collega direttamente**
-al servizio dummy del Workshop 8.
+Lo si copia e lo si adatta al contratto del PDF
+*Latentia Delivery Pack*, che resta la fonte di verità:
 
-Si riadattano soltanto le idee utili, come:
+| Dal Workshop 7 | Nel Workshop 8 |
+| --- | --- |
+| Rotte di sola lettura su casi, visite, raccolte rifiuti, avvisi | Solo le quattro rotte del contratto: elenco, dettaglio, nuovo caso, nuova nota |
+| Nessuna autenticazione | Token Bearer obbligatorio su tutte le rotte (401) |
+| Nessuna scrittura | `POST /cases` e `POST /cases/{case_reference}/follow-ups` con i limiti di lunghezza del PDF |
+| 503 legato a casi specifici | Interruttore semplice per simulare il 503 |
+| Dati fissi | Dati ripristinabili, con i record richiesti dal PDF |
+| Formato delle risposte del Workshop 7 | Campi e codici esatti del PDF (`case_reference`, `follow_ups`, `follow_up_id`, `created_at`...) |
 
-- Centralizzare le chiamate HTTP.
-- Gestire gli errori in modo esplicito.
+Anche i test HTTP del Workshop 7 si adattano alle nuove rotte.
 
-Anche la configurazione URL/token segue il principio già
-presente nei workshop: valori diversi tra sviluppo e prova
-finale senza dover cambiare il codice dell’assistente.
-
-Il servizio dummy resta un programma separato e minimale.
+Il servizio dummy resta un programma separato dall’app.
 
 ## Attività operative della fase
 
-1. Definire i record sintetici iniziali.
+1. Copiare il server del Workshop 7 e definire i record sintetici iniziali.
 2. Implementare le quattro rotte HTTP del contratto.
 3. Implementare validazione dei campi e risposte d’errore previste.
 4. Aggiungere il controllo del token Bearer.
 5. Aggiungere una modalità semplice per simulare il `503`.
-6. Avviare il servizio su un indirizzo locale configurabile,
+6. Aggiungere il ripristino dei dati iniziali.
+7. Avviare il servizio su un indirizzo locale configurabile,
    distinto da quello dell’app dell’assistente.
-7. Verificare le operazioni rileggendo i casi e le note salvati.
+8. Verificare le operazioni rileggendo i casi e le note salvati.
 
 ## Verifica necessaria e criterio di completamento
 
-Per non ampliare la suite oltre quanto richiesto, in questa fase
-basta una verifica essenziale delle operazioni:
+Test automatici leggeri, adattati dai test HTTP del Workshop 7:
 
 - [ ] Il dummy restituisce i casi iniziali.
 - [ ] Il dettaglio mostra osservazioni e note.
 - [ ] Un caso creato dopo la richiesta compare nell’elenco.
 - [ ] Una nota aggiunta compare rileggendo il caso.
-- [ ] I riferimenti sconosciuti producono gli errori previsti.
-- [ ] I token non validi producono gli errori previsti.
+- [ ] I riferimenti sconosciuti producono `404`.
+- [ ] Token mancanti o non validi producono `401`.
+- [ ] Campi vuoti o troppo lunghi producono `422`.
 - [ ] La modalità di guasto restituisce `503` invece di fingere
       che non ci siano casi.
+- [ ] Il ripristino riporta i dati allo stato iniziale.
+- [ ] `/code-review` non segnala problemi.
 
 La fase è completata quando il servizio dummy funziona
-separatamente dall’app e l’app, o un test HTTP, può leggere
+separatamente dall’app e un test HTTP può leggere
 e rileggere i dati usando il contratto previsto.
 
 ---

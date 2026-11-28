@@ -68,16 +68,16 @@ proposta → conferma o annullamento**
 
 ### Conferma e annullamento tramite chat
 
-La schermata può offrire due pulsanti, ma l’API del workshop
-considera conferma e annullamento come messaggi testuali.
+L’API considera conferma e annullamento come messaggi testuali
+(la GUI della Fase 8 potrà offrire due pulsanti che li inviano).
 
 | Azione | Messaggio | Comportamento |
 | --- | --- | --- |
 | Conferma | `confirm` | Esegue la scrittura proposta. |
 | Annullamento | `cancel` | Elimina la proposta senza effettuare scritture. |
 
-I pulsanti della GUI inviano quindi questi messaggi
-nella stessa conversazione.
+Il riconoscimento di `confirm` e `cancel` è deterministico:
+lo fa l’app, non il modello.
 
 ## La proposta deve essere precisa e legata alla conversazione
 
@@ -189,18 +189,16 @@ se serva un nuovo tentativo.
 
 ## Che cosa riutilizzare dai workshop precedenti
 
-### Workshop 5 — Gestione della conversazione
+### Workshop 4–6 — Stato della conversazione
 
-Il flusso conversazionale presente in
-[assistant.py](/home/catg/projects/workshops/FAI_Academy_workshop_5_solution/src/municipal_assistant/assistant.py)
-può aiutare a riconoscere:
+I Workshop 4–6 conservano uno stato strutturato della
+conversazione (`ConversationState` e `RequestRecord` in
+`triage.py`): i dati raccolti restano nello stato e le
+correzioni aggiornano quei dati invece di ricostruirli dal testo.
 
-- Una continuazione della conversazione.
-- Un nuovo obiettivo.
-- Un annullamento.
-
-Non copiamo il triage: prendiamo solo il principio
-di gestire esplicitamente lo stato della conversazione.
+Non copiamo il triage e le sue categorie: prendiamo solo
+il principio di conservare la proposta come dato strutturato
+nella sessione.
 
 ### Workshop 7 — Separazione tra agente e operazioni
 
@@ -226,8 +224,8 @@ perché è diverso da quello del Workshop 8.
 
 ## Verifiche richieste per questa fase
 
-La suite di accettazione finale deve coprire
-i seguenti scenari.
+Test automatici leggeri contro il servizio dummy coprono
+i seguenti scenari, che entreranno anche nella suite finale.
 
 ### 1. Nota confermata
 
@@ -282,6 +280,7 @@ dell’app, non soltanto il testo mostrato all’utente.
 - [ ] Un esito incerto viene comunicato esplicitamente.
 - [ ] L’aggiunta di una nota non modifica lo stato del caso.
 - [ ] Il token Bearer non viene registrato nei log.
+- [ ] `/code-review` non segnala problemi.
 
 ## Risultato e confini della fase
 
