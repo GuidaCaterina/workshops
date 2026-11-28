@@ -104,8 +104,21 @@ Chat web statica dei Workshop 4–6 servita da FastAPI: upload PDF, chat, citazi
 
 ## Modelli
 
-- **Generazione ed embeddings**: in sviluppo si usano su OpenRouter gli stessi modelli aperti che vLLM servirà sulla DGX Spark, così sviluppo e prova coincidono. La scelta precisa si fa insieme durante l’implementazione e si registra qui; se un modello manca su OpenRouter si può chiederlo ad Antonello.
-- **Judge**: provider esterno (OpenRouter) anche alla prova, con un modello diverso da quello che genera le risposte.
+Scelti il 28/11/2026 tra i modelli aperti usati nei workshop precedenti, in base a qualità con gli strumenti, velocità sulla DGX Spark e disponibilità su OpenRouter. In sviluppo si usano su OpenRouter gli stessi modelli che vLLM servirà sulla Spark.
+
+| Ruolo | Modello | Su OpenRouter | Sulla DGX Spark (vLLM) |
+| --- | --- | --- | --- |
+| Generazione (agente) | `qwen/qwen3.6-35b-a3b` (Qwen3.6-35B-A3B) | `qwen/qwen3.6-35b-a3b` | Versione **FP8** (circa 35 GB), con i parser di vLLM per strumenti e ragionamento |
+| Embedding | `qwen/qwen3-embedding-4b` (Qwen3-Embedding-4B, vettori da 2560) | `qwen/qwen3-embedding-4b` | Modalità embedding (pooling) di vLLM, circa 12 GB in FP8 |
+| Judge | Da decidere | Provider esterno | Non gira sulla Spark |
+
+Motivi della scelta:
+
+- **Qwen3.6-35B-A3B** era già nel Workshop 7. È un modello MoE: usa circa 3 miliardi di parametri per parola, quindi sulla Spark è molto più veloce di un modello denso di taglia simile. È il modello più documentato sulla Spark per agenti con strumenti.
+- **Non la versione NVFP4 di NVIDIA**: è segnalata per chiamate agli strumenti malformate oltre un certo numero di strumenti. Si usa la versione FP8.
+- **Qwen3-Embedding-4B** sostituisce l’unico embedding aperto dei workshop (`all-minilm-l6-v2`), più piccolo e meno accurato.
+- **Spark condivisa**: i due modelli insieme occupano circa 47 GB di pesi più la memoria di lavoro. Se alla prova lo spazio per team fosse poco, il ripiego è Gemma 4 26B-A4B (anch’esso del Workshop 7) in versione NVFP4.
+- **Qwen3.8-27B** (denso, più recente) è stato valutato: è su OpenRouter e gira sulla Spark, ma genera testo molte volte più lentamente. Si può confrontare con i sette test della Fase 6 via OpenRouter; lo si adotta solo se è chiaramente migliore e la velocità misurata nella Fase 7 resta accettabile.
 
 ## Test e criteri di completamento
 

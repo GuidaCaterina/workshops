@@ -118,6 +118,17 @@ esterno anche alla prova
 Generazione ed embeddings devono essere configurabili
 separatamente.
 
+### Modelli da avviare con vLLM
+
+| Ruolo | Modello | Note |
+| --- | --- | --- |
+| Generazione | Qwen3.6-35B-A3B, versione FP8 | Avviare vLLM con il tool calling attivo e i parser Qwen per strumenti e ragionamento. Non usare la versione NVFP4 di NVIDIA (chiamate agli strumenti malformate). |
+| Embedding | Qwen3-Embedding-4B | Modalità embedding (pooling) di vLLM. Verificare che i vettori abbiano la stessa dimensione usata in sviluppo (2560). |
+
+La Spark è condivisa fra i team: limitare la memoria che vLLM
+riserva a ciascun modello. Se lo spazio non basta, il ripiego
+è Gemma 4 26B-A4B in versione NVFP4 (vedi `plan.md`, sezione Modelli).
+
 Gli endpoint possono appartenere alla stessa
 infrastruttura vLLM oppure a servizi distinti,
 purché ogni richiesta raggiunga il modello corretto.

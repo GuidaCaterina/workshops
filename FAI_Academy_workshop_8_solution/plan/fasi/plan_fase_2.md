@@ -230,8 +230,9 @@ I riferimenti principali del workshop 6 sono:
 Si configura un solo modello di embedding, separato
 dal modello che scrive le risposte.
 
-- **Sviluppo:** un modello di embedding aperto su OpenRouter,
-  lo stesso che vLLM servirà alla prova (da scegliere insieme).
+- **Sviluppo:** `qwen/qwen3-embedding-4b` su OpenRouter,
+  lo stesso modello che vLLM servirà alla prova
+  (vettori da 2560 dimensioni).
 - **Prova finale:** i parametri punteranno agli embeddings
   serviti da vLLM.
 
