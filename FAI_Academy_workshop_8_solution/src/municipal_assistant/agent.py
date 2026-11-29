@@ -9,7 +9,7 @@ Whole chunks are kept within a token budget, as in the workshop 6
 ``pack_context``, and each gets a temporary citation number for this turn
 only. The tool shows the agent document ID and pages too, but the app takes
 them from the chunk metadata, never from the reply. The final output is
-an ``Investigation`` (``investigation.py``), released by the app.
+the agent's reply in prose, which ``chat.py`` checks (ADR 0004).
 
 The Case tools are adapted from the workshop 7 ``municipal_tools.py``: the
 agent picks the call, the app's ``CaseService`` makes it, and the tool
@@ -32,7 +32,7 @@ import asyncio
 import json
 import re
 from collections.abc import Awaitable, Callable
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from agents import (
@@ -54,7 +54,6 @@ from .config import Settings
 from .documents.chunking import count_tokens
 from .documents.embeddings import Embedder
 from .documents.index import PolicyIndex, SearchHit
-from .investigation import CaseRead, Investigation, InvestigationOutput, Support
 from .prompts.loader import load_prompt
 from .proposals import FollowUp, Proposal, RepairReport
 
@@ -62,18 +61,11 @@ SEARCH_LIMIT = 5
 SEARCH_TOKEN_BUDGET = 3000
 MAX_TURNS = 8
 MAX_TOKENS = 2500  # Room for reasoning models before the answer.
-# The formatter only copies the prose reply into the schema: reasoning would use up
-# its tokens. As in workshop 7 for OpenRouter (``reasoning``), and the Qwen3
-# chat template switch for vLLM (``chat_template_kwargs``).
-NO_REASONING = {
-    "reasoning": {"enabled": False},
-    "chat_template_kwargs": {"enable_thinking": False},
-}
 
 RUN_CONFIG = RunConfig(tracing_disabled=True)
 
-INSTRUCTIONS = load_prompt("agent_instructions_v3")
-FORMATTER_INSTRUCTIONS = load_prompt("formatter_instructions_v1")
+INSTRUCTIONS = load_prompt("agent_instructions_v4")
+CASE_TOOLS = {"get_case", "list_cases"}
 
 
 @dataclass
@@ -86,7 +78,7 @@ class TurnContext:
     staff_text: str = ""  # Every Staff message of the chat, this one included.
     chunks: list[SearchHit] = field(default_factory=list)
     observations: dict[str, str] = field(default_factory=dict)  # By lookup key.
-    prose_reply: str | None = None  # The agent's reply, before formatting.
+    prose_reply: str | None = None  # The agent's reply, before the app's checks.
     proposal: Proposal | None = None  # The latest valid Proposal of the turn.
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
 
@@ -101,30 +93,59 @@ class TurnContext:
 
     @property
     def case_outcomes(self) -> set[str]:
-        """Outcomes of this turn's Case tool calls, refusals included."""
-        return {call["outcome"] for call in self.tool_calls if "outcome" in call}
+        """Outcomes of this turn's Case service reads, refusals included."""
+        return {
+            call["outcome"] for call in self.tool_calls if call["name"] in CASE_TOOLS
+        }
 
-    def support(self) -> Support:
-        """What this turn's tool calls established, for ``release``."""
-        support = Support(passages=len(self.chunks))
+    @property
+    def unsupported(self) -> bool:
+        """The agent looked for evidence in this turn, and none supports a reply.
+
+        A passage or a Case read supports it. The Case list supports it too
+        (an answer listing the Cases, or a question on which Case is meant),
+        but not after a Case read failed: the list says nothing about that Case.
+        """
+        outcomes = self.case_outcomes
+        if not (self.searched or outcomes) or self.chunks or self.found("get_case"):
+            return False
+        failed = bool({"unknown_reference", "could_not_verify"} & outcomes)
+        return failed or not self.found("list_cases")
+
+    def found(self, tool: str) -> bool:
+        """Whether a call to this Case tool returned a record in this turn."""
+        return any(
+            call["name"] == tool and call["outcome"] == "found"
+            for call in self.tool_calls
+        )
+
+    @property
+    def refused_reference(self) -> bool:
+        """A Case tool was refused a reference that Staff did not write."""
+        return any(call.get("outcome") == "not_supplied" for call in self.tool_calls)
+
+    def lookup_notes(self) -> list[str]:
+        """Each failed Case service read of this turn, in the app's words."""
+        notes = []
         for call in self.tool_calls:
             reference = call.get("case_reference")
-            subject = f"the Case {reference}" if reference else "the list of Cases"
-            if call["name"] == "get_case" and call.get("outcome") == "found":
-                record = call["record"]
-                support.cases_read[record["case_reference"]] = CaseRead(
-                    record["title"], record["status"]
+            if call.get("outcome") == "unknown_reference":
+                notes.append(
+                    f"The Case service does not recognise the Case reference "
+                    f"{reference}; please check it."
                 )
-            elif call.get("outcome") == "unknown_reference":
-                note = f"The Case service does not recognise the Case reference {reference}."
-                support.lookup_notes.append(note)
+            elif call.get("outcome") == "could_not_verify" and reference:
+                notes.append(
+                    f"I could not verify the Case {reference}: the Case service "
+                    "could not be reached. This does not mean that the Case does "
+                    "not exist."
+                )
             elif call.get("outcome") == "could_not_verify":
-                support.lookup_notes.append(
-                    f"I could not verify {subject}: the Case service could not be "
-                    "reached. This does not mean that the Case does not exist."
+                notes.append(
+                    "I could not verify the list of Cases: the Case service could "
+                    "not be reached. This does not mean that there are no Cases."
                 )
-        support.lookup_notes = list(dict.fromkeys(support.lookup_notes))
-        return support
+        return list(dict.fromkeys(notes))
 
     def record_lookup(self, name: str, lookup: CaseLookup, **fields: Any) -> None:
         call = {"name": name, **fields, **asdict(lookup)}
@@ -353,84 +374,31 @@ def chat_model(settings: Settings) -> Model:
     )
 
 
-@dataclass(frozen=True)
-class Assistant:
-    """The agent that replies with the tools, and the formatter of its reply."""
-
-    agent: Agent[TurnContext]
-    formatter: Agent[TurnContext]
-
-
-def build_agent(model: Model) -> Assistant:
-    settings = ModelSettings(temperature=0, max_tokens=MAX_TOKENS)
-    return Assistant(
-        agent=Agent[TurnContext](
-            name="Latentia Civic Assistant",
-            instructions=INSTRUCTIONS,
-            model=model,
-            model_settings=settings,
-            tools=[
-                list_cases,
-                get_case,
-                search_policies,
-                propose_repair_report,
-                propose_follow_up,
-            ],
-        ),
-        # One call without tools; the strict ``Investigation`` schema is sent.
-        formatter=Agent[TurnContext](
-            name="Answer formatter",
-            instructions=FORMATTER_INSTRUCTIONS,
-            model=model,
-            model_settings=replace(settings, extra_body=NO_REASONING),
-            output_type=InvestigationOutput(),
-        ),
+def build_agent(model: Model) -> Agent[TurnContext]:
+    return Agent[TurnContext](
+        name="Latentia Civic Assistant",
+        instructions=INSTRUCTIONS,
+        model=model,
+        model_settings=ModelSettings(temperature=0, max_tokens=MAX_TOKENS),
+        tools=[
+            list_cases,
+            get_case,
+            search_policies,
+            propose_repair_report,
+            propose_follow_up,
+        ],
     )
 
 
 async def run_agent(
-    assistant: Assistant, items: list[TResponseInputItem], turn: TurnContext
-) -> Investigation:
-    """The agent replies in prose with its tools; a formatter structures the reply.
-
-    As in the workshop 7 format repair, the schema is kept apart from tool use:
-    with the schema in the request the model tends to answer at once instead
-    of calling the tools. A turn without tool calls (a greeting, an
-    acknowledgement, a clarification) has no facts to structure, so its prose
-    reply is the message; nor does a turn that prepared a Proposal, whose reply
-    the app writes from the Proposal itself.
-    """
+    agent: Agent[TurnContext], items: list[TResponseInputItem], turn: TurnContext
+) -> str:
+    """The agent's reply in prose, after its tool calls (ADR 0004)."""
     result = await Runner.run(
-        assistant.agent,
+        agent,
         items,
         context=turn,
         max_turns=MAX_TURNS,
         run_config=RUN_CONFIG,
     )
-    turn.prose_reply = str(result.final_output)
-    if not turn.tool_calls or turn.proposal is not None:
-        return Investigation(
-            outcome="answered",
-            message=turn.prose_reply,
-            confirmed=[],
-            resident_reports=[],
-            not_verified=[],
-            next_steps=[],
-        )
-    observations = {
-        "staff_message": items[-1].get("content"),
-        "prose_reply": turn.prose_reply,
-        "cases_read": {
-            reference: case.status
-            for reference, case in turn.support().cases_read.items()
-        },
-        "passage_numbers": list(range(1, len(turn.chunks) + 1)),
-    }
-    formatted = await Runner.run(
-        assistant.formatter,
-        json.dumps(observations, ensure_ascii=False),
-        context=turn,
-        max_turns=1,
-        run_config=RUN_CONFIG,
-    )
-    return formatted.final_output_as(Investigation, raise_if_incorrect_type=True)
+    return str(result.final_output or "").strip()

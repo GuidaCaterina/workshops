@@ -56,16 +56,6 @@ _Avoid_: Approval, OK
 The message `cancel` from **Staff**, which discards the pending **Proposal** and saves nothing.
 _Avoid_: Abort, rejection
 
-## Answers
-
-**Investigation**:
-The structured answer to one Staff message, from which the app writes the reply: confirmed **Facts**, what the **Resident** reports, what is not verified or unknown, and suggested next steps.
-_Avoid_: Draft, result
-
-**Fact**:
-One confirmed statement in an **Investigation**, from a **Case** read in the same turn or from a cited **Policy document**. The app drops a Fact that the turn does not support.
-_Avoid_: Claim, finding, evidence
-
 ## Guidance
 
 **Policy document**:

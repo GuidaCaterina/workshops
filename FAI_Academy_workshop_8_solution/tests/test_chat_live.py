@@ -9,9 +9,8 @@ workshop 6 data) on an empty index in a temporary ``DATA_DIR``.
 Runs only with ``--run-live``: it calls the paid model and embedding APIs.
 Calls are capped: past the cap the next call fails instead of being sent,
 so an agent that keeps searching cannot run up the bill. The Delivery Pack
-check typically uses 5-11 model calls (one or more searches, a reply in prose and
-its formatting, per question; on the empty index the agent may search
-several times) and 4-10 embedding calls (2 batches for the 24 chunks, 1
+check typically uses 4-10 model calls (one or more searches and a reply in prose
+per question; on the empty index the agent may search several times) and 4-10 embedding calls (2 batches for the 24 chunks, 1
 per search). Run with
 ``-s`` to see usage.
 """
@@ -128,11 +127,11 @@ MAX_CASE_EMBEDDING_CALLS = 6
 def test_smoke_check_of_case_questions_against_the_dummy_case_service(
     tmp_path, api, dummy_case_service_url
 ):
-    """Clarification, inspection versus completion, and an outage, live.
+    """Clarification, the Case list, inspection versus completion, an outage.
 
-    The index is empty, so any policy search finds nothing: the Case facts
-    must survive it. Typical use is 1-5 model calls per question: tool calls,
-    a reply in prose and, after any tool call, its formatting.
+    The index is empty, so any policy search finds nothing: what the Case
+    service returned must survive it. Typical use is 1-4 model calls per question: tool calls
+    and a reply in prose.
     """
     data = tmp_path / "data"
     settings = replace(
@@ -154,6 +153,7 @@ def test_smoke_check_of_case_questions_against_the_dummy_case_service(
     try:
         with TestClient(create_app(settings, model=model, embedder=embedder)) as client:
             vague = ask(client, "Is the Resident's repair finished?")
+            listed = ask(client, "List the available housing repair cases.")
             disputed = ask(
                 client,
                 "The Resident says the cold radiator was fixed last week. "
@@ -168,7 +168,7 @@ def test_smoke_check_of_case_questions_against_the_dummy_case_service(
             f"embedding calls {embedder.calls}/{MAX_CASE_EMBEDDING_CALLS}"
         )
 
-    print(f"vague: {vague}\ndisputed: {disputed}\noutage: {outage}")
+    print(f"vague: {vague}\nlisted: {listed}\ndisputed: {disputed}\noutage: {outage}")
     events = [
         json.loads(line) for line in (data / "events.jsonl").read_text().splitlines()
     ]
@@ -178,21 +178,25 @@ def test_smoke_check_of_case_questions_against_the_dummy_case_service(
     ]
     assert "?" in vague
     assert not any(  # The app refuses a reference Staff did not write.
-        call["name"] == "get_case" and call["outcome"] == "found"
-        for call in lookups[0]
+        call["name"] == "get_case" and call["outcome"] == "found" for call in lookups[0]
     )
+    assert any(call["name"] == "list_cases" for call in lookups[1])
+    for reference, title, status in [
+        ("HOU-DUMMY-001", "Cold living-room radiator", "repair_pending"),
+        ("HOU-DUMMY-002", "Leaking kitchen tap", "reported"),
+    ]:
+        assert all(text in listed for text in (reference, title, status))
     assert any(
         call.get("outcome") == "found" and call.get("case_reference") == "HOU-DUMMY-001"
-        for call in lookups[1]
+        for call in lookups[2]
     )
-    confirmed, not_verified, _ = disputed.split("\n\n")
-    assert confirmed.startswith("Confirmed:")
+    assert "Confirmed:" in disputed and "Not verified or unknown:" in disputed
+    confirmed = disputed.split("Confirmed:")[1].split("Not verified or unknown:")[0]
     assert "inspection" in confirmed.lower()
-    assert "(Case service: HOU-DUMMY-001, status repair_pending)" in confirmed
     assert "fixed" not in confirmed.lower()
-    assert "- The Resident reports:" in not_verified
-    assert lookups[2]
-    assert all(call.get("outcome") == "could_not_verify" for call in lookups[2])
+    assert "resident" in disputed.lower()
+    assert lookups[3]
+    assert all(call.get("outcome") == "could_not_verify" for call in lookups[3])
     assert "verif" in outage.lower()
     assert "not recognise" not in outage.lower()
 

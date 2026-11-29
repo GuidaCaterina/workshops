@@ -183,6 +183,9 @@ Riutilizziamo il codice, adattandolo:
 - Il ciclo dell’agente con limite di turni e la separazione tra
   fatti confermati e informazioni sconosciute (`Investigation`
   e `Fact` in `investigator.py`).
+  Aggiornamento (ADR 0004): `Investigation` e `Fact` sono stati
+  tolti insieme alla chiamata di formattazione; la separazione è
+  chiesta all’agente nelle istruzioni e verificata dai test live.
 
 ### Componenti da non riutilizzare
 

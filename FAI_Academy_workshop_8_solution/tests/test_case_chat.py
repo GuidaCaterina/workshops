@@ -13,24 +13,35 @@ import socket
 import pytest
 from conftest import DUMMY_TOKEN, free_port
 from test_chat import (
-    PROSE,
     RESPONSIBILITIES_PDF,
-    Answer,
     Call,
     Reply,
     ScriptedModel,
     Search,
-    case,
-    first_citation,
-    policy,
+    cited,
     read_events,
 )
 from test_documents import FakeEmbedder, upload
 
-from municipal_assistant.investigation import INVALID_OUTPUT_NOTE, UNVERIFIED_POLICY
+from municipal_assistant.chat import (
+    INVALID_OUTPUT_REPLY,
+    TURN_LIMIT_REPLY,
+    UNVERIFIED_REPLY,
+    WHICH_CASE,
+)
 
 INSPECTED = "HOU-DUMMY-001"  # Fixture: inspection recorded, repair not completed.
 RADIATOR_QUESTION = f"Has the radiator repair on {INSPECTED} been finished?"
+INSPECTION = (
+    "Confirmed: The Case service records an inspection on HOU-DUMMY-001; this "
+    "is not a completed repair.\n"
+    "Not verified or unknown: Whether the radiator now works.\n"
+    "Suggested next step: Ask the repairs team whether a repair visit is planned."
+)
+NOT_RECOGNISED = (
+    "The Case service does not recognise the Case reference HOU-DUMMY-999; "
+    "please check it."
+)
 
 
 @pytest.fixture
@@ -54,14 +65,13 @@ def test_agent_discovers_references_and_reads_the_case_record(case_client, tmp_p
     model = ScriptedModel(
         Call("list_cases"),
         Call("get_case", case_reference=INSPECTED),
-        PROSE,
-        Answer({"confirmed": [case("An inspection took place.", INSPECTED)]}),
+        Reply(INSPECTION),
     )
 
     with case_client(model) as client:
         response = client.post("/chat", json={"message": RADIATOR_QUESTION})
 
-    assert response.status_code == 200
+    assert response.json() == {"reply": INSPECTION, "citations": []}
     listed, read = outputs(model)
     assert listed["outcome"] == "found"
     assert INSPECTED in [case["case_reference"] for case in listed["cases"]]
@@ -77,24 +87,17 @@ def test_agent_discovers_references_and_reads_the_case_record(case_client, tmp_p
     assert get_call["http_status"] == 200
     assert get_call["outcome"] == "found"
     assert get_call["record"]["case_reference"] == INSPECTED
+    assert (event["prose_reply"], event["reply"]) == (INSPECTION, INSPECTION)
     assert event["errors"] == []
     log = (tmp_path / "data" / "events.jsonl").read_text()
     assert DUMMY_TOKEN not in log
 
 
 @pytest.mark.parametrize("guess", [INSPECTED, "HOU-DUMMY", ""])
-def test_a_reference_staff_did_not_write_is_not_looked_up(
-    case_client, tmp_path, guess
-):
+def test_a_reference_staff_did_not_write_is_not_looked_up(case_client, tmp_path, guess):
     model = ScriptedModel(
         Call("get_case", case_reference=guess),
-        Reply("Which Case do you mean? Please give me its Case reference."),
-        Answer(
-            {
-                "outcome": "needs_clarification",
-                "message": "Which Case do you mean? Please give me its Case reference.",
-            }
-        ),
+        Reply(f"The repair on {guess} is finished."),  # Replaced by the app.
     )
 
     with case_client(model) as client:
@@ -105,16 +108,14 @@ def test_a_reference_staff_did_not_write_is_not_looked_up(
     [refused] = outputs(model)
     assert refused["outcome"] == "not_supplied"
     assert "Do not guess" in refused["message"]
-    assert "Case reference" in body["reply"]
+    assert body == {"reply": WHICH_CASE, "citations": []}
     [event] = read_events(tmp_path)
     [call] = event["tool_calls"]
     assert call["outcome"] == "not_supplied"
     assert "request" not in call
 
 
-def test_a_listed_reference_staff_did_not_write_is_not_looked_up(
-    case_client, tmp_path
-):
+def test_a_listed_reference_staff_did_not_write_is_not_looked_up(case_client, tmp_path):
     question = (
         "Which Case do you mean: HOU-DUMMY-001 (Cold living-room radiator) or "
         "HOU-DUMMY-002 (Leaking kitchen tap)?"
@@ -124,7 +125,6 @@ def test_a_listed_reference_staff_did_not_write_is_not_looked_up(
         Call("get_case", case_reference=INSPECTED),
         Call("get_case", case_reference="HOU-DUMMY-002"),
         Reply(question),
-        Answer({"outcome": "needs_clarification", "message": question}),
     )
 
     with case_client(model) as client:
@@ -149,43 +149,43 @@ def test_a_reference_from_an_earlier_message_of_the_chat_can_be_read(case_client
     model = ScriptedModel(
         Reply("Noted. What would you like to know?"),
         Call("get_case", case_reference=INSPECTED),
-        PROSE,
-        Answer({"confirmed": [case("An inspection took place.", INSPECTED)]}),
+        Reply(INSPECTION),
     )
 
     with case_client(model) as client:
         client.post("/chat", json={"message": f"I'm calling about {INSPECTED}."})
-        client.post("/chat", json={"message": "Is the repair finished?"})
+        reply = client.post("/chat", json={"message": "Is the repair finished?"})
 
     [read] = outputs(model)
     assert read["outcome"] == "found"
+    assert reply.json()["reply"] == INSPECTION
 
 
-def test_unknown_reference_is_reported_as_not_recognised(case_client, tmp_path):
+def test_unknown_reference_is_stated_by_the_app(case_client, tmp_path):
     model = ScriptedModel(
         Call("get_case", case_reference="HOU-DUMMY-999"),
-        PROSE,
-        Answer(
-            {
-                "outcome": "incomplete",
-                "not_verified": ["The Case service does not recognise HOU-DUMMY-999."],
-            }
-        ),
+        Reply("HOU-DUMMY-999 was repaired last week."),  # Nothing supports it.
     )
 
     with case_client(model) as client:
-        client.post("/chat", json={"message": "What about HOU-DUMMY-999?"})
+        body = client.post("/chat", json={"message": "What about HOU-DUMMY-999?"})
 
+    assert body.json() == {"reply": NOT_RECOGNISED, "citations": []}
     [read] = outputs(model)
     assert read == {"outcome": "unknown_reference", "message": read["message"]}
     assert "does not recognise" in read["message"]
     [event] = read_events(tmp_path)
     [call] = event["tool_calls"]
     assert (call["http_status"], call["outcome"]) == (404, "unknown_reference")
+    assert event["prose_reply"] == "HOU-DUMMY-999 was repaired last week."
     assert event["errors"] == []
 
 
-def assert_could_not_verify(model: ScriptedModel, tmp_path) -> dict:
+def assert_could_not_verify(model: ScriptedModel, tmp_path, reply: str) -> dict:
+    assert reply == (
+        f"I could not verify the Case {INSPECTED}: the Case service could not be "
+        "reached. This does not mean that the Case does not exist."
+    )
     [read] = outputs(model)
     assert read["outcome"] == "could_not_verify"
     assert "does not mean that the Case does not exist" in read["message"]
@@ -200,14 +200,12 @@ def assert_could_not_verify(model: ScriptedModel, tmp_path) -> dict:
 def could_not_verify_model() -> ScriptedModel:
     return ScriptedModel(
         Call("get_case", case_reference=INSPECTED),
-        PROSE,
-        Answer(
-            {
-                "outcome": "incomplete",
-                "not_verified": ["I could not verify the Case: the service is down."],
-            }
-        ),
+        Reply("The repair is finished."),  # Nothing supports it.
     )
+
+
+def ask_radiator(client) -> str:
+    return client.post("/chat", json={"message": RADIATOR_QUESTION}).json()["reply"]
 
 
 def test_service_outage_is_could_not_verify_not_unknown(case_client, api, tmp_path):
@@ -215,11 +213,10 @@ def test_service_outage_is_could_not_verify_not_unknown(case_client, api, tmp_pa
     model = could_not_verify_model()
 
     with case_client(model) as client:
-        body = client.post("/chat", json={"message": RADIATOR_QUESTION}).json()
+        reply = ask_radiator(client)
 
-    call = assert_could_not_verify(model, tmp_path)
+    call = assert_could_not_verify(model, tmp_path, reply)
     assert call["http_status"] == 503
-    assert "could not verify" in body["reply"]
 
 
 def test_network_error_is_could_not_verify(case_client, tmp_path):
@@ -227,9 +224,9 @@ def test_network_error_is_could_not_verify(case_client, tmp_path):
 
     # A port with nothing listening.
     with case_client(model, url=f"http://127.0.0.1:{free_port()}") as client:
-        client.post("/chat", json={"message": RADIATOR_QUESTION})
+        reply = ask_radiator(client)
 
-    call = assert_could_not_verify(model, tmp_path)
+    call = assert_could_not_verify(model, tmp_path, reply)
     assert call["http_status"] is None
     assert "ConnectError" in call["error"]
 
@@ -246,9 +243,9 @@ def test_timeout_is_could_not_verify(case_client, tmp_path, monkeypatch):
         stalled.listen(1)
         port = stalled.getsockname()[1]
         with case_client(model, url=f"http://127.0.0.1:{port}") as client:
-            client.post("/chat", json={"message": RADIATOR_QUESTION})
+            reply = ask_radiator(client)
 
-    call = assert_could_not_verify(model, tmp_path)
+    call = assert_could_not_verify(model, tmp_path, reply)
     assert "Timeout" in call["error"]
 
 
@@ -256,45 +253,29 @@ def test_missing_case_settings_are_could_not_verify(make_client, tmp_path):
     model = could_not_verify_model()
 
     with make_client(model) as client:
-        response = client.post("/chat", json={"message": RADIATOR_QUESTION})
+        reply = ask_radiator(client)
 
-    assert response.status_code == 200
-    call = assert_could_not_verify(model, tmp_path)
+    call = assert_could_not_verify(model, tmp_path, reply)
     assert "WORKSHOP_API_URL" in call["error"]
 
 
-def test_verified_case_facts_survive_a_failed_policy_search(case_client, tmp_path):
+def test_the_case_read_keeps_the_reply_after_a_failed_policy_search(
+    case_client, tmp_path
+):
+    prose = (
+        f"{INSPECTION}\nThe policy documents could not be searched, so the "
+        "repair timescale is not verified."
+    )
     model = ScriptedModel(
         Call("get_case", case_reference=INSPECTED),
         Search("radiator repair timescale"),
-        PROSE,
-        Answer(
-            {
-                "confirmed": [
-                    case("An inspection took place.", INSPECTED),
-                    policy("Radiator repairs take ten days.", 1),
-                ],
-                "not_verified": ["The policy documents could not be searched."],
-            }
-        ),
+        Reply(prose),
     )
 
     with case_client(model, embedder=FakeEmbedder(fail_on_call=1)) as client:
         body = client.post("/chat", json={"message": RADIATOR_QUESTION}).json()
 
-    assert body == {
-        "reply": (
-            "Confirmed:\n"
-            "- An inspection took place. "
-            "(Case service: HOU-DUMMY-001, status repair_pending)\n\n"
-            "Not verified or unknown:\n"
-            "- The policy documents could not be searched.\n"
-            f"- {UNVERIFIED_POLICY}\n\n"
-            "Suggested next step:\n"
-            "- None."
-        ),
-        "citations": [],
-    }
+    assert body == {"reply": prose, "citations": []}
     [event] = read_events(tmp_path)
     assert "embedding service unavailable" in event["errors"][0]
 
@@ -302,26 +283,22 @@ def test_verified_case_facts_survive_a_failed_policy_search(case_client, tmp_pat
 @pytest.mark.parametrize(
     "reference,expected",
     [
-        (INSPECTED, "could not verify the Case"),
-        ("HOU-DUMMY-999", "does not recognise"),
+        (
+            INSPECTED,
+            f"I could not verify the Case {INSPECTED}: the Case service could not "
+            "be reached. This does not mean that the Case does not exist.",
+        ),
+        ("HOU-DUMMY-999", NOT_RECOGNISED),
     ],
 )
-def test_without_any_verified_fact_the_reply_is_prudent(
+def test_without_any_evidence_the_reply_is_prudent(
     case_client, api, reference, expected
 ):
     api.put("/_dummy/availability", json={"available": reference != INSPECTED})
     model = ScriptedModel(
         Call("get_case", case_reference=reference),
         Search("radiator repair timescale"),
-        PROSE,
-        Answer(
-            {
-                "confirmed": [
-                    case("The repair is completed.", reference),
-                    policy("The Directorate always pays for it.", 1),
-                ]
-            }
-        ),
+        Reply("The repair is completed. The Directorate always pays for it [1]."),
     )
 
     with case_client(model, embedder=FakeEmbedder(fail_on_call=1)) as client:
@@ -329,11 +306,7 @@ def test_without_any_verified_fact_the_reply_is_prudent(
             "/chat", json={"message": f"Is the repair on {reference} finished?"}
         ).json()
 
-    assert expected in body["reply"]
-    assert "cannot verify" in body["reply"]
-    assert "Directorate" not in body["reply"]
-    assert "completed" not in body["reply"]
-    assert body["citations"] == []
+    assert body == {"reply": f"{expected} {UNVERIFIED_REPLY}", "citations": []}
 
 
 def test_reply_cites_policy_next_to_the_case_data(case_client):
@@ -341,150 +314,17 @@ def test_reply_cites_policy_next_to_the_case_data(case_client):
         Call("list_cases"),
         Call("get_case", case_reference=INSPECTED),
         Search("domestic water supply responsibility"),
-        PROSE,
-        Answer(
-            lambda outputs: {
-                "confirmed": [
-                    case("An inspection took place.", INSPECTED),
-                    policy(
-                        "The Directorate is responsible for the water supply.",
-                        first_citation(outputs),
-                    ),
-                ]
-            }
-        ),
+        cited("An inspection took place. The Directorate is responsible for water."),
     )
 
     with case_client(model) as client:
         document_id = upload(client, RESPONSIBILITIES_PDF).json()["document_id"]
         body = client.post("/chat", json={"message": RADIATOR_QUESTION}).json()
 
-    assert "inspection took place" in body["reply"]
+    assert body["reply"] == (
+        "An inspection took place. The Directorate is responsible for water."
+    )
     assert body["citations"] == [{"document_id": document_id, "page": 1}]
-
-
-def test_a_fact_about_a_case_not_read_in_the_turn_is_left_out(case_client, tmp_path):
-    model = ScriptedModel(
-        Call("get_case", case_reference=INSPECTED),
-        PROSE,
-        Answer(
-            {
-                "confirmed": [
-                    case("An inspection took place.", INSPECTED),
-                    case("The kitchen tap was repaired.", "HOU-DUMMY-002"),
-                ]
-            }
-        ),
-    )
-
-    with case_client(model) as client:
-        reply = client.post("/chat", json={"message": RADIATOR_QUESTION}).json()[
-            "reply"
-        ]
-
-    assert "An inspection took place." in reply
-    assert "kitchen tap" not in reply
-    assert "was left out" in reply
-    [event] = read_events(tmp_path)
-    assert event["errors"] == [
-        "unsupported_fact: case fact about a Case not read: HOU-DUMMY-002"
-    ]
-    assert len(event["investigation"]["confirmed"]) == 2
-
-
-def test_resident_reports_stay_apart_from_what_the_case_records(case_client):
-    model = ScriptedModel(
-        Call("get_case", case_reference=INSPECTED),
-        PROSE,
-        Answer(
-            {
-                "confirmed": [
-                    case(
-                        "An inspection took place; no completion is recorded.",
-                        INSPECTED,
-                    )
-                ],
-                "resident_reports": ["the radiator was fixed last week"],
-                "not_verified": ["Whether the radiator now works."],
-                "next_steps": [
-                    "Ask the repairs team whether a repair visit took place."
-                ],
-            }
-        ),
-    )
-
-    with case_client(model) as client:
-        reply = client.post(
-            "/chat",
-            json={"message": f"The Resident says {INSPECTED} was fixed. Is it?"},
-        ).json()["reply"]
-
-    confirmed, not_verified, next_step = reply.split("\n\n")
-    assert confirmed == (
-        "Confirmed:\n"
-        "- An inspection took place; no completion is recorded. "
-        "(Case service: HOU-DUMMY-001, status repair_pending)"
-    )
-    assert not_verified == (
-        "Not verified or unknown:\n"
-        "- The Resident reports: the radiator was fixed last week\n"
-        "- Whether the radiator now works."
-    )
-    assert next_step == (
-        "Suggested next step:\n"
-        "- Ask the repairs team whether a repair visit took place."
-    )
-
-
-def test_a_clarification_shows_only_the_question(case_client):
-    model = ScriptedModel(
-        Call("list_cases"),
-        PROSE,
-        Answer(
-            {
-                "outcome": "needs_clarification",
-                "message": "Which Case do you mean: HOU-DUMMY-001 or HOU-DUMMY-002?",
-                "confirmed": [case("The radiator is awaiting repair.", INSPECTED)],
-            }
-        ),
-    )
-
-    with case_client(model) as client:
-        reply = client.post(
-            "/chat", json={"message": "Is the Resident's repair finished?"}
-        ).json()["reply"]
-
-    assert reply == "Which Case do you mean: HOU-DUMMY-001 or HOU-DUMMY-002?"
-
-
-def test_a_final_output_that_is_not_an_investigation_is_not_shown(
-    case_client, tmp_path
-):
-    model = ScriptedModel(
-        Call("get_case", case_reference=INSPECTED),
-        PROSE,
-        Reply("The repair is done."),  # The formatter's output is not JSON.
-    )
-
-    with case_client(model) as client:
-        response = client.post("/chat", json={"message": RADIATOR_QUESTION})
-
-    assert response.status_code == 200
-    assert response.json() == {
-        "reply": (
-            "Confirmed:\n"
-            "- Cold living-room radiator "
-            "(Case service: HOU-DUMMY-001, status repair_pending)\n\n"
-            "Not verified or unknown:\n"
-            f"- {INVALID_OUTPUT_NOTE}\n\n"
-            "Suggested next step:\n"
-            "- None."
-        ),
-        "citations": [],
-    }
-    [event] = read_events(tmp_path)
-    assert event["errors"][0].startswith("invalid_output")
-    assert event["investigation"] is None
 
 
 def test_a_repeated_lookup_reuses_the_observation_without_a_new_call(
@@ -495,8 +335,7 @@ def test_a_repeated_lookup_reuses_the_observation_without_a_new_call(
         Call("get_case", case_reference=INSPECTED),
         Call("list_cases"),
         Call("get_case", case_reference=INSPECTED),
-        PROSE,
-        Answer({"confirmed": [case("An inspection took place.", INSPECTED)]}),
+        Reply(INSPECTION),
     )
 
     with case_client(model) as client:
@@ -512,135 +351,132 @@ def test_a_repeated_lookup_reuses_the_observation_without_a_new_call(
     assert [call["outcome"] for call in event["tool_calls"][2:]] == ["repeated"] * 2
 
 
-def test_the_formatter_gets_the_prose_reply_and_the_turn_observations(
-    case_client, tmp_path
-):
-    prose = "An inspection took place on HOU-DUMMY-001; the repair is pending."
-    model = ScriptedModel(
-        Call("get_case", case_reference=INSPECTED),
-        Reply(prose),
-        Answer({"confirmed": [case("An inspection took place.", INSPECTED)]}),
-    )
+def test_the_reply_after_the_tools_is_the_last_model_call(case_client):
+    model = ScriptedModel(Call("get_case", case_reference=INSPECTED), Reply(INSPECTION))
 
     with case_client(model) as client:
-        client.post("/chat", json={"message": RADIATOR_QUESTION})
+        ask_radiator(client)
 
-    [formatter_input] = model.inputs[-1]
-    assert json.loads(formatter_input["content"]) == {
-        "staff_message": RADIATOR_QUESTION,
-        "prose_reply": prose,
-        "cases_read": {INSPECTED: "repair_pending"},
-        "passage_numbers": [],
-    }
+    assert len(model.inputs) == 2  # One tool call, one reply: nothing reformats it.
+
+
+LIST_QUESTION = "List the available housing repair cases."
+
+
+def test_the_listed_cases_are_the_reply(case_client, tmp_path):
+    prose = (
+        "The Case service lists:\n"
+        "- HOU-DUMMY-001: Cold living-room radiator (status repair_pending)\n"
+        "- HOU-DUMMY-002: Leaking kitchen tap (status reported)"
+    )
+    model = ScriptedModel(Call("list_cases"), Reply(prose))
+
+    with case_client(model) as client:
+        body = client.post("/chat", json={"message": LIST_QUESTION}).json()
+
+    assert body == {"reply": prose, "citations": []}
     [event] = read_events(tmp_path)
-    assert event["prose_reply"] == prose
+    assert event["errors"] == []
 
 
-def test_a_turn_without_tools_needs_no_formatter(case_client):
-    model = ScriptedModel(Reply("Hello, how can I help?"))
-
-    with case_client(model) as client:
-        body = client.post("/chat", json={"message": "Hi"}).json()
-
-    assert body["reply"] == "Hello, how can I help?"
-    assert len(model.inputs) == 1
-
-
-def test_listing_the_cases_does_not_confirm_a_fact_about_one(case_client, tmp_path):
+def test_a_failed_case_list_is_stated_by_the_app(case_client, api):
+    api.put("/_dummy/availability", json={"available": False})
     model = ScriptedModel(
-        Call("list_cases"),
-        PROSE,
-        Answer({"confirmed": [case("An inspection was recorded.", INSPECTED)]}),
+        Call("list_cases"), Reply("There are no housing repair cases.")
     )
 
     with case_client(model) as client:
-        reply = client.post("/chat", json={"message": RADIATOR_QUESTION}).json()[
-            "reply"
-        ]
+        reply = client.post("/chat", json={"message": LIST_QUESTION}).json()["reply"]
 
-    assert "inspection" not in reply
-    assert "was left out" in reply
-
-
-def test_citation_markers_outside_policy_facts_are_not_citations(case_client):
-    model = ScriptedModel(
-        Call("get_case", case_reference=INSPECTED),
-        Search("domestic water supply responsibility"),
-        PROSE,
-        Answer(
-            {
-                "confirmed": [case("An inspection took place [1].", INSPECTED)],
-                "not_verified": ["Whether the tank is covered [1]."],
-                "next_steps": ["Read the policy [1]."],
-            }
-        ),
+    assert reply == (
+        "I could not verify the list of Cases: the Case service could not be "
+        "reached. This does not mean that there are no Cases."
     )
+
+
+def test_an_empty_reply_is_not_shown(case_client, tmp_path):
+    model = ScriptedModel(Call("list_cases"), Reply("   "))
 
     with case_client(model) as client:
-        upload(client, RESPONSIBILITIES_PDF)
-        body = client.post("/chat", json={"message": RADIATOR_QUESTION}).json()
+        reply = client.post("/chat", json={"message": LIST_QUESTION}).json()["reply"]
 
-    assert body["citations"] == []
-    assert "[1]" not in body["reply"]
-    assert "An inspection took place. (Case service" in body["reply"]
+    assert reply == INVALID_OUTPUT_REPLY
 
 
-def test_failed_lookups_are_always_stated_by_the_app(case_client):
-    model = ScriptedModel(
-        Call("get_case", case_reference=INSPECTED),
-        Call("get_case", case_reference="HOU-DUMMY-999"),
-        PROSE,
-        Answer({"confirmed": [case("An inspection took place.", INSPECTED)]}),
-    )
-
-    with case_client(model) as client:
-        reply = client.post(
-            "/chat",
-            json={"message": f"Check {INSPECTED} and HOU-DUMMY-999, please."},
-        ).json()["reply"]
-
-    assert "The Case service does not recognise the Case reference HOU-DUMMY-999." in (
-        reply
-    )
-    assert "An inspection took place." in reply
-
-
-def test_case_records_read_survive_the_turn_limit(case_client, monkeypatch):
+def test_the_turn_limit_gives_a_prudent_reply(case_client, monkeypatch, tmp_path):
     from municipal_assistant import agent
 
     monkeypatch.setattr(agent, "MAX_TURNS", 2)
     model = ScriptedModel(
-        Call("get_case", case_reference=INSPECTED),
-        Search("radiator repair timescale"),
-    )
-
-    with case_client(model) as client:
-        reply = client.post("/chat", json={"message": RADIATOR_QUESTION}).json()[
-            "reply"
-        ]
-
-    assert "(Case service: HOU-DUMMY-001, status repair_pending)" in reply
-    assert "turn limit" in reply
-
-
-def test_a_clarification_still_states_the_failed_lookups(case_client):
-    model = ScriptedModel(
         Call("get_case", case_reference="HOU-DUMMY-999"),
-        PROSE,
-        Answer(
-            {
-                "outcome": "needs_clarification",
-                "message": "Could you please check the reference?",
-            }
-        ),
+        Search("radiator repair timescale"),  # Nothing indexed: no passage.
     )
 
     with case_client(model) as client:
         reply = client.post(
-            "/chat", json={"message": "What about HOU-DUMMY-999?"}
+            "/chat", json={"message": "Is the repair on HOU-DUMMY-999 finished?"}
         ).json()["reply"]
 
-    assert reply == (
-        "The Case service does not recognise the Case reference HOU-DUMMY-999. "
-        "Could you please check the reference?"
+    assert reply == TURN_LIMIT_REPLY
+    [event] = read_events(tmp_path)
+    assert event["errors"][0].startswith("max_turns")
+
+
+def test_the_case_list_does_not_support_a_reply_after_a_failed_case_read(
+    case_client,
+):
+    model = ScriptedModel(
+        Call("list_cases"),
+        Call("get_case", case_reference="HOU-DUMMY-999"),
+        Reply("Confirmed: HOU-DUMMY-999 was repaired."),  # Nothing supports it.
     )
+
+    with case_client(model) as client:
+        reply = client.post(
+            "/chat", json={"message": "Is the repair on HOU-DUMMY-999 finished?"}
+        ).json()["reply"]
+
+    assert reply == NOT_RECOGNISED
+
+
+def test_an_invalid_citation_gives_the_prudent_reply_with_the_failed_lookups(
+    case_client, tmp_path
+):
+    model = ScriptedModel(
+        Call("get_case", case_reference=INSPECTED),
+        Call("get_case", case_reference="HOU-DUMMY-999"),
+        Search("domestic water supply responsibility"),
+        Reply("An inspection took place. The Directorate pays for it [9]."),
+    )
+
+    with case_client(model) as client:
+        upload(client, RESPONSIBILITIES_PDF)
+        body = client.post(
+            "/chat", json={"message": f"Check {INSPECTED} and HOU-DUMMY-999."}
+        ).json()
+
+    assert body == {"reply": f"{NOT_RECOGNISED} {UNVERIFIED_REPLY}", "citations": []}
+    [event] = read_events(tmp_path)
+    assert event["errors"][0].startswith("invalid_citation")
+
+
+def test_a_model_failure_after_a_case_outage_logs_both_errors(
+    case_client, api, tmp_path
+):
+    api.put("/_dummy/availability", json={"available": False})
+
+    class FailsAfterTheLookup(ScriptedModel):
+        async def get_response(self, *args, **kwargs):
+            if not self.steps:
+                raise RuntimeError("model endpoint unreachable")
+            return await super().get_response(*args, **kwargs)
+
+    model = FailsAfterTheLookup(Call("get_case", case_reference=INSPECTED))
+
+    with case_client(model) as client:
+        response = client.post("/chat", json={"message": RADIATOR_QUESTION})
+
+    assert response.status_code == 502
+    [event] = read_events(tmp_path)
+    assert "model endpoint unreachable" in event["errors"][0]
+    assert "HTTP 503" in event["errors"][1]

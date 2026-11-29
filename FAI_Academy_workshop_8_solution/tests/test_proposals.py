@@ -11,7 +11,7 @@ import json
 import httpx
 import pytest
 from conftest import DUMMY_TOKEN
-from test_chat import Answer, Call, Reply, ScriptedModel, read_events
+from test_chat import Call, Reply, ScriptedModel, read_events
 
 INSPECTED = "HOU-DUMMY-001"
 NOTE = "The Resident reports that the radiator is still cold."
@@ -181,7 +181,6 @@ def test_an_invalid_field_is_not_proposed(case_client, arguments, field):
     model = ScriptedModel(
         Call("propose_repair_report", **arguments),
         Reply(question),
-        Answer({"outcome": "needs_clarification", "message": question}),
     )
 
     with case_client(model) as client:
@@ -201,7 +200,6 @@ def test_a_follow_up_needs_a_reference_staff_gave(case_client, api):
     model = ScriptedModel(
         Call("propose_follow_up", case_reference="HOU-DUMMY-002", note=NOTE),
         Reply(WHICH),
-        Answer({"outcome": "needs_clarification", "message": WHICH}),
     )
 
     with case_client(model) as client:
@@ -373,7 +371,6 @@ def test_a_proposal_corrected_by_an_invalid_one_is_not_shown(case_client):
         Call("propose_repair_report", title=TITLE, report=REPORT),
         Call("propose_repair_report", title="x" * 121, report=REPORT),
         Reply(question),
-        Answer({"outcome": "needs_clarification", "message": question}),
     )
 
     with case_client(model) as client:
