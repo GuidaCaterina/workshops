@@ -588,3 +588,26 @@ def test_case_records_read_survive_the_turn_limit(case_client, monkeypatch):
 
     assert "(Case service: HOU-DUMMY-001, status repair_pending)" in reply
     assert "turn limit" in reply
+
+
+def test_a_clarification_still_states_the_failed_lookups(case_client):
+    model = ScriptedModel(
+        Call("get_case", case_reference="HOU-DUMMY-999"),
+        PROSE,
+        Answer(
+            {
+                "outcome": "needs_clarification",
+                "message": "Could you please check the reference?",
+            }
+        ),
+    )
+
+    with case_client(model) as client:
+        reply = client.post(
+            "/chat", json={"message": "What about HOU-DUMMY-999?"}
+        ).json()["reply"]
+
+    assert reply == (
+        "The Case service does not recognise the Case reference HOU-DUMMY-999. "
+        "Could you please check the reference?"
+    )

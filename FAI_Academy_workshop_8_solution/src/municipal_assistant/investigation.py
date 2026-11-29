@@ -149,7 +149,9 @@ def release(investigation: Investigation, support: Support) -> Release:
     if investigation.outcome == "needs_clarification" or not any(
         [confirmed, not_verified, next_steps]
     ):
-        return Release(_plain(investigation.message), dropped)
+        # A question or greeting alone, after the failed lookups in the app's words.
+        message = " ".join([*support.lookup_notes, _plain(investigation.message)])
+        return Release(message.strip(), dropped)
     sections = [
         _section("Confirmed", confirmed),
         _section("Not verified or unknown", not_verified),
