@@ -9,6 +9,9 @@ message's text plus 4 tokens of overhead for role and separators. Tool
 calls and passages are not kept: policy facts must come
 from chunks retrieved in the current turn, and their citation numbers are
 valid only within it. No database: a restart starts every chat afresh.
+
+The session also keeps the chat's pending ``Proposal``, at most one: only
+this chat's cookie can confirm or cancel it.
 """
 
 import asyncio
@@ -18,6 +21,7 @@ from dataclasses import dataclass, field
 from agents import TResponseInputItem
 
 from .documents.chunking import count_tokens
+from .proposals import Proposal
 
 HISTORY_TOKEN_BUDGET = 6000
 MESSAGE_OVERHEAD = 4
@@ -28,6 +32,7 @@ class Session:
     session_id: str
     history: list[TResponseInputItem] = field(default_factory=list)
     turns: int = 0
+    proposal: Proposal | None = None  # Pending until confirm or cancel.
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     def add_exchange(self, message: str, reply: str) -> None:

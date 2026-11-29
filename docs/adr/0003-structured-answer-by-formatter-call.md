@@ -4,4 +4,4 @@ ADR 0001 gives workshop 8 a single agent. We keep that single agent for the work
 
 ## Consequences
 
-A turn that used a tool costs one more model call; a turn without tool calls (a greeting, a clarification) skips the formatter, so its prose is not checked. The confirmed/unknown separation is enforced by code only for what reaches `confirmed`: whether the agent asks for a clarification, and how it words a Case Fact (an inspection is not a completed repair), still depend on the instructions.
+A turn that used a tool costs one more model call; a turn without tool calls (a greeting, a clarification) skips the formatter, so its prose is not checked. A turn that prepared a **Proposal** skips it too: the app writes that reply from the Proposal's fields, not from the agent's prose. The confirmed/unknown separation is enforced by code only for what reaches `confirmed`: whether the agent asks for a clarification, and how it words a Case Fact (an inspection is not a completed repair), still depend on the instructions.

@@ -211,3 +211,47 @@ record read, error and duration, never the token), the reply in prose and the
 ```bash
 uv run pytest tests/test_case_chat.py   # scripted model, real Dummy case service
 ```
+
+## Repair reports and Follow-ups
+
+Staff can ask the assistant to record a **Repair report** (a new Case) or a
+**Follow-up** (a note on an existing Case). The agent has no write tool:
+`propose_repair_report` and `propose_follow_up` only validate the fields
+against the contract limits (title 1-120, report 1-2000, note 1-1000
+characters, surrounding spaces removed) and leave a **Proposal**
+(`src/municipal_assistant/proposals.py`). An invalid field goes back to the
+agent, which asks for a correction; a Follow-up needs a Case reference that
+Staff wrote or that `list_cases` returned. The app keeps the Proposal in the
+chat session and writes the reply itself, with the exact fields:
+
+```text
+Proposal: a new Repair report, which creates a new Case.
+- Title: Front gate does not close
+- Report: The Resident reports that the front gate of the building does not close.
+
+Nothing has been saved yet. Reply confirm to save it, or cancel to discard it.
+```
+
+The app recognises `confirm` and `cancel` itself (the whole message,
+ignoring case and surrounding spaces), without a model call, and only for
+the Proposal of the same cookie. `confirm` sends exactly the stored fields
+in one write and replies with the new Case reference or Follow-up ID;
+`cancel` discards the Proposal; either without a pending Proposal saves
+nothing. Any other message leaves the Proposal pending with a reminder, and
+a new Proposal replaces the previous one. A Follow-up does not change the
+Case, book a visit or contact the Resident.
+
+A write is never retried. If the service gives no usable answer (a timeout,
+a broken connection, a malformed body, a 5xx other than 503), the app re-reads it, comparing with
+what it read just before the write (`GET /cases` and the new Case's detail,
+or the Case's `follow_ups`), and reports the write as saved, not saved, or
+uncertain: never uncertain as saved or not saved. A refused write (a 4xx or
+a 503) is reported as not saved. When nothing reached the service (missing
+settings, connection refused) the Proposal stays pending for another
+`confirm`; otherwise `confirm` always ends it.
+The event log records the Proposal and each write and re-read (request
+line, status, outcome, body), never the token.
+
+```bash
+uv run pytest tests/test_proposals.py   # scripted model, real Dummy case service
+```

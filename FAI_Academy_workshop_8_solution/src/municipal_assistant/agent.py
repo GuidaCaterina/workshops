@@ -1,4 +1,4 @@
-"""The single agent and its read-only tools (ADR 0001).
+"""The single agent, its read tools and its Proposal tools (ADR 0001).
 
 Adapted from the workshop 7 ``investigator.py``: one agent built on the
 ``openai-agents`` SDK over Chat Completions, a bounded ``Runner.run``, tools
@@ -18,6 +18,13 @@ apart from "could not verify". As the workshop 7 ``get_case`` refused
 references Staff never supplied, ``get_case`` reads only a reference
 that Staff wrote in this chat or that ``list_cases`` returned in this turn,
 so the agent cannot guess one.
+
+The agent has no write tool, as the workshop 7 investigator was read-only.
+``propose_repair_report`` and ``propose_follow_up`` only validate the
+fields against the contract limits (``proposals.py``) and leave the
+``Proposal`` in the turn; an invalid field comes back to the agent, so it
+asks Staff for a correction instead. The app shows the Proposal and sends
+it only after Confirmation (``chat.py``).
 """
 
 import asyncio
@@ -39,6 +46,7 @@ from agents import (
     function_tool,
 )
 from openai import AsyncOpenAI
+from pydantic import ValidationError
 
 from .cases import CaseLookup, CaseService
 from .config import Settings
@@ -47,6 +55,7 @@ from .documents.embeddings import Embedder
 from .documents.index import PolicyIndex, SearchHit
 from .investigation import CaseRead, Investigation, InvestigationOutput, Support
 from .prompts.loader import load_prompt
+from .proposals import FollowUp, Proposal, RepairReport
 
 SEARCH_LIMIT = 5
 SEARCH_TOKEN_BUDGET = 3000
@@ -62,7 +71,7 @@ NO_REASONING = {
 
 RUN_CONFIG = RunConfig(tracing_disabled=True)
 
-INSTRUCTIONS = load_prompt("agent_instructions_v2")
+INSTRUCTIONS = load_prompt("agent_instructions_v3")
 FORMATTER_INSTRUCTIONS = load_prompt("formatter_instructions_v1")
 
 
@@ -78,6 +87,7 @@ class TurnContext:
     listed: set[str] = field(default_factory=set)
     observations: dict[str, str] = field(default_factory=dict)  # By lookup key.
     prose_reply: str | None = None  # The agent's reply, before formatting.
+    proposal: Proposal | None = None  # The latest valid Proposal of the turn.
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
 
     def supplied(self, case_reference: str) -> bool:
@@ -219,6 +229,83 @@ async def get_case(ctx: RunContextWrapper[TurnContext], case_reference: str) -> 
     return observation
 
 
+PROPOSED = (
+    "The app now shows this Proposal to Staff exactly as saved here and asks "
+    "them to reply confirm or cancel. Nothing has been saved. End your turn "
+    "with one short sentence; do not restate the fields or say it was saved."
+)
+INVALID_PROPOSAL = (
+    "This Proposal was not prepared: a field breaks the Case service limits. "
+    "Ask Staff for the missing or shorter text; do not invent it."
+)
+
+
+def _propose(turn: TurnContext, name: str, build: Callable[[], Proposal]) -> str:
+    try:
+        proposal = build()
+    except ValidationError as exc:
+        turn.proposal = None  # Never show an earlier Proposal the agent corrected.
+        errors = [
+            f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors()
+        ]
+        turn.tool_calls.append({"name": name, "outcome": "invalid", "errors": errors})
+        return json.dumps(
+            {"outcome": "invalid", "errors": errors, "message": INVALID_PROPOSAL}
+        )
+    turn.proposal = proposal
+    turn.tool_calls.append(
+        {"name": name, "outcome": "proposed", "proposal": proposal.model_dump()}
+    )
+    return json.dumps({"outcome": "proposed", "message": PROPOSED})
+
+
+@function_tool
+async def propose_repair_report(
+    ctx: RunContextWrapper[TurnContext], title: str, report: str
+) -> str:
+    """Prepare a Repair report (a new Case) for Staff to confirm. Saves nothing.
+
+    Args:
+        title: A short title of the repair, at most 120 characters.
+        report: What the Resident reports, at most 2000 characters.
+    """
+    return _propose(
+        ctx.context,
+        "propose_repair_report",
+        lambda: RepairReport(title=title, report=report),
+    )
+
+
+@function_tool
+async def propose_follow_up(
+    ctx: RunContextWrapper[TurnContext], case_reference: str, note: str
+) -> str:
+    """Prepare a Follow-up note on an existing Case for Staff to confirm. Saves
+    nothing. A Follow-up does not change the Case, book a visit or contact the
+    Resident.
+
+    Args:
+        case_reference: A Case reference written by Staff or returned by list_cases.
+        note: The note for the repairs team, at most 1000 characters.
+    """
+    turn = ctx.context
+    case_reference = case_reference.strip()
+    if not turn.supplied(case_reference):
+        turn.tool_calls.append(
+            {
+                "name": "propose_follow_up",
+                "case_reference": case_reference,
+                "outcome": "not_supplied",
+            }
+        )
+        return json.dumps({"outcome": "not_supplied", "message": NOT_SUPPLIED})
+    return _propose(
+        turn,
+        "propose_follow_up",
+        lambda: FollowUp(case_reference=case_reference, note=note),
+    )
+
+
 @function_tool
 async def search_policies(ctx: RunContextWrapper[TurnContext], query: str) -> str:
     """Search the uploaded Policy documents for passages relevant to the query.
@@ -287,7 +374,13 @@ def build_agent(model: Model) -> Assistant:
             instructions=INSTRUCTIONS,
             model=model,
             model_settings=settings,
-            tools=[list_cases, get_case, search_policies],
+            tools=[
+                list_cases,
+                get_case,
+                search_policies,
+                propose_repair_report,
+                propose_follow_up,
+            ],
         ),
         # One call without tools; the strict ``Investigation`` schema is sent.
         formatter=Agent[TurnContext](
@@ -309,7 +402,8 @@ async def run_agent(
     with the schema in the request the model tends to answer at once instead
     of calling the tools. A turn without tool calls (a greeting, an
     acknowledgement, a clarification) has no facts to structure, so its prose
-    reply is the message.
+    reply is the message; nor does a turn that prepared a Proposal, whose reply
+    the app writes from the Proposal itself.
     """
     result = await Runner.run(
         assistant.agent,
@@ -319,7 +413,7 @@ async def run_agent(
         run_config=RUN_CONFIG,
     )
     turn.prose_reply = str(result.final_output)
-    if not turn.tool_calls:
+    if not turn.tool_calls or turn.proposal is not None:
         return Investigation(
             outcome="answered",
             message=turn.prose_reply,

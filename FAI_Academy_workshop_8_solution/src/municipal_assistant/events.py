@@ -4,8 +4,9 @@ One line per chat turn in ``DATA_DIR/events.jsonl``: session and turn
 number, the tools called with the chunks they returned (text, document and
 pages), the Case service calls with their request line, HTTP status,
 outcome and the record read, the agent's reply in prose and the structured
-``Investigation`` before release, the validated citations, errors (dropped
-Facts among them) and timing.
+``Investigation`` before release, the Proposal prepared or acted on, the
+writes after ``confirm`` and the reads around them, the validated
+citations, errors (dropped Facts among them) and timing.
 The Phase 6 test runner finds the chunks behind each reply here. Settings
 and request headers are never written, so no token or key reaches the log.
 """
