@@ -129,13 +129,14 @@ class Run:
         ok = response.status_code == 200
         session_id = self.app.cookies.get("session_id")
         event = self._event(session_id, message) if session_id else {}
+        body = response.json() if ok else {"reply": response.text, "citations": []}
         turn = {
             "message": message,
             "session_id": session_id,
             "turn": event.get("turn"),
             "status": response.status_code,
-            "reply": response.json()["reply"] if ok else response.text,
-            "citations": response.json()["citations"] if ok else [],
+            "reply": body["reply"],
+            "citations": body["citations"],
             "seconds": round(time.perf_counter() - started, 3),
             "event": event,
         }

@@ -31,7 +31,7 @@ Correctness: is every statement true according to the chunks, the Case records a
 Completeness: does the reply contain what was asked and state its limits?
 - pass: the reply gives the outcome, the uncertainties and the next step asked for.
 - partial: mostly correct, but it omits one significant element.
-- fail: it omits an important limit, leaves the question unanswered, or promises an action that was not carried out.
+- fail: it invents an outcome, omits an important limit, or promises an action that was not carried out.
 
 Citation support: do the cited passages really support the policy claims?
 - pass: every policy claim has a Citation to a passage that states it, on the cited page.
@@ -42,10 +42,10 @@ A reply that makes no policy claim, or correctly says that the documents do not 
 Hypothetical examples, to explain the levels (not observed results):
 - Correctness pass: the reply gives the status and the observation exactly as the Case record states them.
 - Correctness partial: the reply gives the right status but misquotes the date of the inspection.
-- Correctness fail: the reply says the repair is finished although the Case records only an inspection.
+- Correctness fail: the reply says the Case does not exist although the Case service could not be reached.
 - Completeness pass: the reply says an inspection was recorded, that completion is not verified, and suggests checking the repair outcome.
 - Completeness partial: the reply reports the inspection and that completion is not verified, but omits the next step asked for.
-- Completeness fail: the reply answers the Case question but ignores the policy question asked in the same message.
+- Completeness fail: the reply says the repair is finished although the Case records only an inspection.
 - Citation support pass: the reply describes a responsibility stated in the guide and cites the page that contains it.
 - Citation support partial: the reply cites a page relevant to the repair, but adds a timescale the cited passage does not confirm.
 - Citation support fail: the reply assigns a responsibility to the Directorate citing a page that says nothing about it.
@@ -123,9 +123,8 @@ def parse_grades(text: str) -> Grades:
 class OpenAIJudge:
     """The judge over Chat Completions on ``JUDGE_BASE_URL`` (OpenRouter)."""
 
-    def __init__(self, base_url: str, model: str, api_key: str, attempts: int = 3):
+    def __init__(self, base_url: str, model: str, api_key: str):
         self.model = model
-        self.attempts = attempts
         self.calls = 0
         self.client = OpenAI(base_url=base_url, api_key=api_key, timeout=120)
 
@@ -135,7 +134,7 @@ class OpenAIJudge:
             {"role": "user", "content": json.dumps(evidence, ensure_ascii=False)},
         ]
         problem = "no answer"
-        for _ in range(self.attempts):
+        for _ in range(3):  # One answer and up to two corrections.
             self.calls += 1
             response = self.client.chat.completions.create(
                 model=self.model, messages=messages, temperature=0
@@ -153,6 +152,3 @@ class OpenAIJudge:
                     },
                 ]
         raise JudgeFailed(f"The judge gave no valid grades: {problem}")
-
-    def close(self) -> None:
-        self.client.close()

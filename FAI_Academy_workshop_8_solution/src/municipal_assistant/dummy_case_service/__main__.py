@@ -13,7 +13,8 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8001)
     parser.add_argument(
-        "--token", default=load_settings().workshop_api_token,
+        "--token",
+        default=load_settings().workshop_api_token,
         help="synthetic Bearer token (default: WORKSHOP_API_TOKEN from environment/.env)",
     )
     args = parser.parse_args()
