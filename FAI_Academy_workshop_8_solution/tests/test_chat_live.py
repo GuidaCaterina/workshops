@@ -1,20 +1,27 @@
-"""Smoke check of the Delivery Pack against the configured model and embeddings.
+"""Smoke checks against the configured model and embeddings.
+
+The first uses the Delivery Pack; the second asks about Cases in the
+Dummy case service.
 
 Like the workshop 5-6 live tests, it uses the real corpus PDF (here from the
 workshop 6 data) on an empty index in a temporary ``DATA_DIR``.
 
 Runs only with ``--run-live``: it calls the paid model and embedding APIs.
 Calls are capped: past the cap the next call fails instead of being sent,
-so an agent that keeps searching cannot run up the bill. Typical use is 4
-model calls (search, then reply, per question) and 4 embedding calls (2
-batches for the 24 chunks, 1 per search). Run with ``-s`` to see usage.
+so an agent that keeps searching cannot run up the bill. The Delivery Pack
+check typically uses 4-7 model calls (one or more searches, then a reply,
+per question; on the empty index the agent may search again) and 4-7
+embedding calls (2 batches for the 24 chunks, 1 per search). Run with
+``-s`` to see usage.
 """
 
+import json
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from agents import Model
+from conftest import DUMMY_TOKEN
 from fastapi.testclient import TestClient
 from test_chat import WATER_QUESTION
 
@@ -28,8 +35,8 @@ SMOKE_PDF = (
     / "FAI_Academy_workshop_6_solution/data/latentia/documents"
     / "Public housing repairs - responsibilities - Latentia.pdf"
 )
-MAX_MODEL_CALLS = 8
-MAX_EMBEDDING_CALLS = 8
+MAX_MODEL_CALLS = 12
+MAX_EMBEDDING_CALLS = 10
 
 
 class CallCapExceeded(RuntimeError):
@@ -110,3 +117,76 @@ def test_smoke_check_from_empty_index_to_cited_answer(tmp_path):
     body = answer.json()
     assert "Directorate" in body["reply"]
     assert {"document_id": document_id, "page": 1} in body["citations"]
+
+
+MAX_CASE_MODEL_CALLS = 16
+MAX_CASE_EMBEDDING_CALLS = 6
+
+
+@pytest.mark.live
+def test_smoke_check_of_case_questions_against_the_dummy_case_service(
+    tmp_path, api, dummy_case_service_url
+):
+    """Clarification, inspection versus completion, and an outage, live.
+
+    The index is empty, so any policy search finds nothing: the Case facts
+    must survive it. Typical use is 2-4 model calls per question.
+    """
+    data = tmp_path / "data"
+    settings = replace(
+        load_settings(),
+        data_dir=data,
+        qdrant_path=data / "qdrant",
+        workshop_api_url=dummy_case_service_url,
+        workshop_api_token=DUMMY_TOKEN,
+    )
+    model = CappedModel(chat_model(settings), MAX_CASE_MODEL_CALLS)
+    embedder = CappedEmbedder(OpenAIEmbedder(settings), MAX_CASE_EMBEDDING_CALLS)
+
+    def ask(client: TestClient, message: str) -> str:
+        client.cookies.clear()
+        response = client.post("/chat", json={"message": message})
+        assert response.status_code == 200
+        return response.json()["reply"]
+
+    try:
+        with TestClient(create_app(settings, model=model, embedder=embedder)) as client:
+            vague = ask(client, "Is the Resident's repair finished?")
+            disputed = ask(
+                client,
+                "The Resident says the cold radiator was fixed last week. "
+                "Is the repair on HOU-DUMMY-001 finished?",
+            )
+            api.put("/_dummy/availability", json={"available": False})
+            outage = ask(client, "Is the repair on HOU-DUMMY-001 finished?")
+    finally:
+        print(
+            f"\nmodel calls {model.calls}/{MAX_CASE_MODEL_CALLS}, "
+            f"tokens in {model.input_tokens} out {model.output_tokens}; "
+            f"embedding calls {embedder.calls}/{MAX_CASE_EMBEDDING_CALLS}"
+        )
+
+    print(f"vague: {vague}\ndisputed: {disputed}\noutage: {outage}")
+    events = [
+        json.loads(line) for line in (data / "events.jsonl").read_text().splitlines()
+    ]
+    lookups = [
+        [call for call in event["tool_calls"] if call["name"] != "search_policies"]
+        for event in events
+    ]
+    assert "?" in vague
+    assert not any(call["name"] == "get_case" for call in lookups[0])
+    assert any(
+        call.get("outcome") == "found" and call.get("case_reference") == "HOU-DUMMY-001"
+        for call in lookups[1]
+    )
+    disputed_text = disputed.lower()
+    for part in ("confirmed", "not verified", "suggested next step"):
+        assert part in disputed_text
+    assert "inspection" in disputed_text
+    assert "not been completed" in disputed_text or "not completed" in disputed_text
+    assert "resident" in disputed_text
+    assert lookups[2]
+    assert all(call.get("outcome") == "could_not_verify" for call in lookups[2])
+    assert "verify" in outage.lower()
+    assert "not recognise" not in outage.lower()

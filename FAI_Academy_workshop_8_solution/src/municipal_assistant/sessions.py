@@ -36,6 +36,12 @@ class Session:
             {"role": "assistant", "content": reply},
         ]
 
+    def staff_messages(self) -> list[str]:
+        """Every Staff message saved in this chat, oldest first."""
+        return [
+            str(m.get("content", "")) for m in self.history if m.get("role") == "user"
+        ]
+
     def context_history(self) -> list[TResponseInputItem]:
         """The most recent complete pairs that fit the budget; the history is unchanged."""
         trimmed = list(self.history)

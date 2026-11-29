@@ -10,6 +10,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from .agent import TurnContext, build_agent, chat_model
+from .cases import CaseService
 from .chat import ChatFailed, ChatService
 from .config import ConfigurationError, Settings, load_settings
 from .documents.embeddings import Embedder, OpenAIEmbedder
@@ -62,12 +63,18 @@ def create_app(
             index,
             embedding_model=settings.embedding_model,
         )
+        cases = CaseService(settings)
         app.state.chat = ChatService(
-            agent, embeddings, index, EventLog(settings.data_dir / "events.jsonl")
+            agent,
+            embeddings,
+            index,
+            cases,
+            EventLog(settings.data_dir / "events.jsonl"),
         )
         try:
             yield
         finally:
+            await cases.aclose()
             for resource in (ocr, embeddings, index):
                 close = getattr(resource, "close", None)
                 if close is not None:

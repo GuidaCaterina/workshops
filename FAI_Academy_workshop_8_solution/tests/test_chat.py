@@ -9,7 +9,6 @@ PDFs are generated here.
 import json
 from collections.abc import Callable
 
-import pytest
 from agents import Model, ModelResponse, Usage
 from fastapi.testclient import TestClient
 from openai.types.responses import (
@@ -37,11 +36,19 @@ RESPONSIBILITIES_PDF = native_pdf(
 )
 
 
-class Search:
+class Call:
+    """Script step: call the named tool with these arguments."""
+
+    def __init__(self, name: str, **arguments: str):
+        self.name = name
+        self.arguments = arguments
+
+
+class Search(Call):
     """Script step: call ``search_policies`` with this query."""
 
     def __init__(self, query: str):
-        self.query = query
+        super().__init__("search_policies", query=query)
 
 
 class Reply:
@@ -54,7 +61,7 @@ class Reply:
 class ScriptedModel(Model):
     """Plays the given steps in order and records what the agent sent it."""
 
-    def __init__(self, *steps: Search | Reply):
+    def __init__(self, *steps: Call | Reply):
         self.steps = list(steps)
         self.inputs: list[list[dict]] = []
 
@@ -65,13 +72,13 @@ class ScriptedModel(Model):
         self.inputs.append([dict(item) for item in items])
         step = self.steps.pop(0)
         n = len(self.inputs)
-        if isinstance(step, Search):
+        if isinstance(step, Call):
             output = ResponseFunctionToolCall(
                 type="function_call",
                 id=f"fc_{n}",
                 call_id=f"call_{n}",
-                name="search_policies",
-                arguments=json.dumps({"query": step.query}),
+                name=step.name,
+                arguments=json.dumps(step.arguments),
             )
         else:
             text = (
@@ -108,18 +115,6 @@ def staff_messages(items) -> list[str]:
         for item in items
         if item.get("role") == "user" and isinstance(item.get("content"), str)
     ]
-
-
-@pytest.fixture
-def make_client(tmp_path):
-    def make(model: Model, **env: str) -> TestClient:
-        settings = Settings.from_env({"DATA_DIR": str(tmp_path / "data"), **env})
-        app = create_app(
-            settings, ocr_engine=FakeOcr(), embedder=FakeEmbedder(), model=model
-        )
-        return TestClient(app)
-
-    return make
 
 
 def test_empty_index_gives_a_prudent_reply_without_citations(make_client):

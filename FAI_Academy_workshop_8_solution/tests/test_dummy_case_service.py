@@ -1,53 +1,6 @@
 """HTTP checks adapted from the Workshop 7 server."""
 
-import socket
-import subprocess
-import sys
-import time
-
-import httpx
 import pytest
-
-
-@pytest.fixture
-def api():
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
-    process = subprocess.Popen(
-        [
-            sys.executable,
-            "-m",
-            "municipal_assistant.dummy_case_service",
-            "--port",
-            str(port),
-            "--token",
-            "synthetic-test-token",
-        ],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    try:
-        with httpx.Client(
-            base_url=f"http://127.0.0.1:{port}",
-            headers={"Authorization": "Bearer synthetic-test-token"},
-            timeout=3,
-        ) as client:
-            for _ in range(100):
-                if process.poll() is not None:
-                    pytest.fail("Dummy case service exited during startup")
-                try:
-                    if client.get("/cases").status_code == 200:
-                        break
-                except httpx.TransportError:
-                    pass
-                time.sleep(0.05)
-            else:
-                pytest.fail("Dummy case service did not become ready")
-            yield client
-    finally:
-        process.terminate()
-        process.wait(timeout=10)
 
 
 def test_discover_cases_and_distinguish_inspection_from_repair(api):

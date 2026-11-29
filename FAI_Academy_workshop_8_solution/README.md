@@ -130,7 +130,7 @@ curl -c jar -b jar -H 'Content-Type: application/json' \
 
 Delete the cookie jar to start a new chat. The single agent (ADR 0001,
 `src/municipal_assistant/agent.py`) runs on `MODEL_NAME` over Chat
-Completions, at most 6 model turns per message. Its tool `search_policies`
+Completions, at most 8 model turns per message. Its tool `search_policies`
 embeds the query the agent writes and returns up to 5 ready chunks (whole
 chunks within 3000 tokens), each numbered for this turn only. The agent
 cites those numbers; the app keeps only numbers returned in the turn, takes
@@ -151,5 +151,36 @@ and duration; no settings, tokens or keys. Errors: 502 when the model fails,
 
 ```bash
 uv run pytest tests/test_chat.py                   # scripted model, fake embeddings
-uv run pytest tests/test_chat_live.py --run-live   # Delivery Pack smoke check
+uv run pytest tests/test_chat_live.py --run-live   # Delivery Pack and Case smoke checks
+```
+
+## Cases in the chat
+
+The agent also reads the Case service, with `WORKSHOP_API_URL` and
+`WORKSHOP_API_TOKEN` (start the Dummy case service first in development).
+Its read-only tools (`src/municipal_assistant/agent.py`, adapted from the
+workshop 7 `municipal_tools.py`) are `list_cases` (`GET /cases`) and
+`get_case` (`GET /cases/{case_reference}`). The app makes the HTTP calls
+(`src/municipal_assistant/cases.py`, 5 s timeout); the model never sees
+the token. `get_case` reads only a reference that Staff wrote in the chat
+or that `list_cases` returned in the same turn, so the agent discovers
+references instead of guessing them, and asks which Case is meant when it
+cannot tell.
+
+Each lookup has one of three outcomes: `found` (the record),
+`unknown_reference` (404: the service does not recognise the reference) or
+`could_not_verify` (503, timeout, network error, other status, malformed
+body or missing settings: never reported as a Case that does not exist).
+About a Case the reply is short, in three parts: **Confirmed**, **Not
+verified or unknown**, **Suggested next step**. A recorded inspection is
+not a completed repair, and what the Resident reports stays separate from
+what the Case records. Policy statements keep their citations next to the
+Case data; if the policy search fails, the verified Case facts stay in the
+reply. If the policy search finds nothing and no Case was read either, the
+reply is the prudent "cannot verify", preceded by what the Case lookups
+established (could not verify, unknown reference, or which Case is meant). The event log adds each Case call: request line, HTTP status,
+outcome, record read, error and duration, never the token.
+
+```bash
+uv run pytest tests/test_case_chat.py   # scripted model, real Dummy case service
 ```
