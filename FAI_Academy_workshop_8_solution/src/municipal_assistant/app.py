@@ -2,15 +2,37 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from functools import cache
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from agents import Agent, Model
+from fastapi import Cookie, FastAPI, File, HTTPException, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, Field
 
+from .agent import TurnContext, build_agent, chat_model
+from .chat import ChatFailed, ChatService
 from .config import ConfigurationError, Settings, load_settings
 from .documents.embeddings import Embedder, OpenAIEmbedder
 from .documents.index import PolicyIndex
 from .documents.ingestion import DocumentIngestion, IngestionFailed, InvalidDocument
 from .documents.ocr import OcrEngine, RapidOcrEngine
+from .events import EventLog
+
+SESSION_COOKIE = "session_id"
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1)
+
+
+class Citation(BaseModel):
+    document_id: str
+    page: int = Field(ge=1)
+
+
+class ChatResponse(BaseModel):
+    reply: str
+    citations: list[Citation]
 
 
 def create_app(
@@ -18,10 +40,16 @@ def create_app(
     *,
     ocr_engine: OcrEngine | None = None,
     embedder: Embedder | None = None,
+    model: Model | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
     ocr = ocr_engine or RapidOcrEngine()
     embeddings = embedder or OpenAIEmbedder(settings)
+
+    @cache
+    def agent() -> Agent[TurnContext]:
+        """Built on the first chat, so the app starts without model settings."""
+        return build_agent(model or chat_model(settings))
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
@@ -33,6 +61,9 @@ def create_app(
             embeddings,
             index,
             embedding_model=settings.embedding_model,
+        )
+        app.state.chat = ChatService(
+            agent, embeddings, index, EventLog(settings.data_dir / "events.jsonl")
         )
         try:
             yield
@@ -67,5 +98,29 @@ def create_app(
                 502, "Document processing failed. The document is not ready."
             ) from exc
         return {"document_id": document.document_id, "status": "ready"}
+
+    @app.post("/chat")
+    async def chat(
+        request: ChatRequest,
+        response: Response,
+        session_id: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+    ) -> ChatResponse:
+        chat_service: ChatService = app.state.chat
+        try:
+            result = await chat_service.handle(session_id, request.message)
+        except ConfigurationError as exc:
+            raise HTTPException(503, str(exc)) from exc
+        except ChatFailed as exc:
+            raise HTTPException(502, f"{exc} Please try again.") from exc
+        response.set_cookie(
+            SESSION_COOKIE, result.session_id, httponly=True, samesite="lax"
+        )
+        return ChatResponse(
+            reply=result.reply,
+            citations=[
+                Citation(document_id=c.document_id, page=c.page)
+                for c in result.citations
+            ],
+        )
 
     return app

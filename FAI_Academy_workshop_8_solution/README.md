@@ -107,3 +107,38 @@ The first run downloads the `cl100k_base` tokenizer file once.
 uv run pytest tests/test_documents.py              # fake embeddings, one real OCR call
 uv run pytest tests/test_documents.py --run-live   # real embedding model
 ```
+
+## Chat
+
+Staff ask questions in English; the cookie keeps the conversation:
+
+```bash
+curl -c jar -b jar -H 'Content-Type: application/json' \
+  --data '{"message":"Who is responsible for the domestic water supply in a directorate home?"}' \
+  http://127.0.0.1:8000/chat
+# 200 {"reply": "The Directorate is responsible …", "citations": [{"document_id": "…", "page": 1}]}
+```
+
+Delete the cookie jar to start a new chat. The single agent (ADR 0001,
+`src/municipal_assistant/agent.py`) runs on `MODEL_NAME` over Chat
+Completions, at most 6 model turns per message. Its tool `search_policies`
+embeds the query the agent writes and returns up to 5 ready chunks (whole
+chunks within 3000 tokens), each numbered for this turn only. The agent
+cites those numbers; the app keeps only numbers returned in the turn, takes
+`document_id` and page from the chunk metadata, and strips the markers from
+the reply. The reply becomes a prudent "cannot verify" with
+`citations: []` when the agent searched but nothing came back (empty index
+or failed search) or when it cites a chunk that was not returned.
+
+Sessions live in memory (a restart starts every chat afresh). The history
+keeps only Staff messages and final replies, trimmed to 6000 tokens, so
+earlier passages are never cited again. Every turn is appended to
+`DATA_DIR/events.jsonl`: session ID (the cookie value), turn number, tool
+calls with the chunks returned (text, document, pages), citations, errors
+and duration; no settings, tokens or keys. Errors: 502 when the model fails,
+503 when model settings are missing.
+
+```bash
+uv run pytest tests/test_chat.py                   # scripted model, fake embeddings
+uv run pytest tests/test_chat_live.py --run-live   # Delivery Pack smoke check
+```

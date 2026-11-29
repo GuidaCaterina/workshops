@@ -1,0 +1,351 @@
+"""POST /chat: the agent answers from Policy documents with verified Citations.
+
+Lightweight tests through the HTTP interface, as in workshops 4-6: the model
+is a scripted actor (like the ``ScriptedClient``) that calls tools and
+replies as told, embeddings are the fake vectors of the document tests, and
+PDFs are generated here.
+"""
+
+import json
+from collections.abc import Callable
+
+import pytest
+from agents import Model, ModelResponse, Usage
+from fastapi.testclient import TestClient
+from openai.types.responses import (
+    ResponseFunctionToolCall,
+    ResponseOutputMessage,
+    ResponseOutputText,
+)
+from test_documents import FakeEmbedder, FakeOcr, native_pdf, upload
+
+from municipal_assistant.app import create_app
+from municipal_assistant.config import Settings
+
+WATER_QUESTION = (
+    "Who is responsible for the domestic water supply in a directorate home?"
+)
+
+RESPONSIBILITIES_PDF = native_pdf(
+    (
+        "Public housing repairs - responsibilities",
+        "Directorate's responsibility: domestic water supply and distribution, "
+        "including the storage tank and the hot water cylinder.",
+    ),
+)
+
+
+class Search:
+    """Script step: call ``search_policies`` with this query."""
+
+    def __init__(self, query: str):
+        self.query = query
+
+
+class Reply:
+    """Script step: final answer; ``text`` may depend on the tool outputs seen."""
+
+    def __init__(self, text: str | Callable[[list[str]], str]):
+        self.text = text
+
+
+class ScriptedModel(Model):
+    """Plays the given steps in order and records what the agent sent it."""
+
+    def __init__(self, *steps: Search | Reply):
+        self.steps = list(steps)
+        self.inputs: list[list[dict]] = []
+
+    async def get_response(self, system_instructions, input, *args, **kwargs):
+        items = (
+            [{"role": "user", "content": input}] if isinstance(input, str) else input
+        )
+        self.inputs.append([dict(item) for item in items])
+        step = self.steps.pop(0)
+        n = len(self.inputs)
+        if isinstance(step, Search):
+            output = ResponseFunctionToolCall(
+                type="function_call",
+                id=f"fc_{n}",
+                call_id=f"call_{n}",
+                name="search_policies",
+                arguments=json.dumps({"query": step.query}),
+            )
+        else:
+            text = (
+                step.text
+                if isinstance(step.text, str)
+                else step.text(tool_outputs(items))
+            )
+            output = ResponseOutputMessage(
+                type="message",
+                id=f"msg_{n}",
+                role="assistant",
+                status="completed",
+                content=[
+                    ResponseOutputText(type="output_text", text=text, annotations=[])
+                ],
+            )
+        return ModelResponse(output=[output], usage=Usage(), response_id=None)
+
+    def stream_response(self, *args, **kwargs):
+        raise NotImplementedError
+
+
+def tool_outputs(items) -> list[str]:
+    return [
+        str(item["output"])
+        for item in items
+        if isinstance(item, dict) and item.get("type") == "function_call_output"
+    ]
+
+
+def staff_messages(items) -> list[str]:
+    return [
+        item["content"]
+        for item in items
+        if item.get("role") == "user" and isinstance(item.get("content"), str)
+    ]
+
+
+@pytest.fixture
+def make_client(tmp_path):
+    def make(model: Model, **env: str) -> TestClient:
+        settings = Settings.from_env({"DATA_DIR": str(tmp_path / "data"), **env})
+        app = create_app(
+            settings, ocr_engine=FakeOcr(), embedder=FakeEmbedder(), model=model
+        )
+        return TestClient(app)
+
+    return make
+
+
+def test_empty_index_gives_a_prudent_reply_without_citations(make_client):
+    unsupported = "The Directorate is always responsible for the water supply."
+    model = ScriptedModel(
+        Search("domestic water supply responsibility"), Reply(unsupported)
+    )
+
+    with make_client(model) as client:
+        response = client.post("/chat", json={"message": WATER_QUESTION})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["citations"] == []
+    assert "cannot verify" in body["reply"]
+    assert "No passages" in tool_outputs(model.inputs[-1])[0]
+
+
+def test_a_greeting_without_search_is_answered_as_written(make_client):
+    model = ScriptedModel(Reply("Hello, how can I help?"))
+
+    with make_client(model) as client:
+        response = client.post("/chat", json={"message": "Hi"})
+
+    assert response.json() == {"reply": "Hello, how can I help?", "citations": []}
+
+
+def first_citation(outputs: list[str]) -> int:
+    return json.loads(outputs[-1])[0]["citation"]
+
+
+def test_answer_cites_the_uploaded_document_and_page_from_chunk_metadata(make_client):
+    model = ScriptedModel(
+        Search("domestic water supply responsibility directorate home"),
+        Reply(
+            lambda outputs: (
+                "The Directorate is responsible for the domestic water "
+                f"supply [{first_citation(outputs)}]."
+            )
+        ),
+    )
+
+    with make_client(model) as client:
+        document_id = upload(client, RESPONSIBILITIES_PDF).json()["document_id"]
+        response = client.post("/chat", json={"message": WATER_QUESTION})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"reply", "citations"}
+    assert "Directorate" in body["reply"]
+    assert "[" not in body["reply"]
+    assert body["citations"] == [{"document_id": document_id, "page": 1}]
+
+
+def test_citation_to_a_chunk_not_returned_is_discarded(make_client):
+    model = ScriptedModel(
+        Search("domestic water supply responsibility"),
+        Reply("The Directorate is responsible for the water supply [9]."),
+    )
+
+    with make_client(model) as client:
+        upload(client, RESPONSIBILITIES_PDF)
+        response = client.post("/chat", json={"message": WATER_QUESTION})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["citations"] == []
+    assert "cannot verify" in body["reply"]
+    assert "Directorate is responsible" not in body["reply"]
+
+
+def test_same_cookie_continues_the_chat_and_no_cookie_starts_a_new_one(make_client):
+    model = ScriptedModel(
+        Reply("Hello, how can I help?"),
+        Reply("You asked about repairs."),
+        Reply("Hello again."),
+    )
+
+    with make_client(model) as client:
+        first = client.post("/chat", json={"message": "Hi, I have a repairs question"})
+        client.post("/chat", json={"message": "What did I ask?"})
+        client.cookies.clear()
+        client.post("/chat", json={"message": "Hi"})
+
+    assert first.cookies.get("session_id")
+    continued, fresh = model.inputs[1], model.inputs[2]
+    assert staff_messages(continued) == [
+        "Hi, I have a repairs question",
+        "What did I ask?",
+    ]
+    assert any(
+        item.get("role") == "assistant"
+        and "Hello, how can I help?" in str(item["content"])
+        for item in continued
+    )
+    assert staff_messages(fresh) == ["Hi"]
+    assert len(fresh) == 1
+
+
+def test_previous_turn_passages_are_not_carried_into_the_history(make_client):
+    model = ScriptedModel(
+        Search("domestic water supply"),
+        Reply(
+            lambda outputs: (
+                f"The Directorate is responsible [{first_citation(outputs)}]."
+            )
+        ),
+        Reply("Earlier passages cannot be cited [1]."),
+    )
+
+    with make_client(model) as client:
+        upload(client, RESPONSIBILITIES_PDF)
+        client.post("/chat", json={"message": WATER_QUESTION})
+        second = client.post("/chat", json={"message": "And the hot water cylinder?"})
+
+    assert tool_outputs(model.inputs[-1]) == []
+    assert second.json()["citations"] == []
+
+
+def read_events(tmp_path) -> list[dict]:
+    lines = (tmp_path / "data" / "events.jsonl").read_text().splitlines()
+    return [json.loads(line) for line in lines]
+
+
+def test_event_log_records_each_turn_with_its_chunks_and_no_secrets(
+    make_client, tmp_path
+):
+    model = ScriptedModel(
+        Search("domestic water supply responsibility"),
+        Reply(
+            lambda outputs: (
+                f"The Directorate is responsible [{first_citation(outputs)}]."
+            )
+        ),
+        Search("hot water cylinder"),
+        Reply("It is covered [42]."),
+    )
+    secrets = {
+        "OPENAI_API_KEY": "sk-test-secret",
+        "WORKSHOP_API_TOKEN": "team-token-secret",
+    }
+
+    with make_client(model, **secrets) as client:
+        document_id = upload(client, RESPONSIBILITIES_PDF).json()["document_id"]
+        client.post("/chat", json={"message": WATER_QUESTION})
+        client.post("/chat", json={"message": "And the hot water cylinder?"})
+        session_id = client.cookies["session_id"]
+
+    first, second = read_events(tmp_path)
+    assert (first["session_id"], first["turn"]) == (session_id, 1)
+    assert (second["session_id"], second["turn"]) == (session_id, 2)
+    [call] = first["tool_calls"]
+    assert call["name"] == "search_policies"
+    chunk = call["chunks"][0]
+    assert chunk["document_id"] == document_id
+    assert chunk["pages"] == [1]
+    assert "domestic water supply" in chunk["text"]
+    assert first["citations"] == [{"document_id": document_id, "page": 1}]
+    assert first["errors"] == []
+    assert second["citations"] == []
+    assert second["errors"]
+    assert first["duration_ms"] >= 0
+    log = (tmp_path / "data" / "events.jsonl").read_text()
+    assert not any(secret in log for secret in secrets.values())
+
+
+class FailingModel(ScriptedModel):
+    async def get_response(self, *args, **kwargs):
+        raise RuntimeError("model endpoint unreachable")
+
+
+def test_model_failure_is_reported_and_logged(make_client, tmp_path):
+    with make_client(FailingModel()) as client:
+        response = client.post("/chat", json={"message": WATER_QUESTION})
+
+    assert response.status_code == 502
+    assert set(response.json()) == {"detail"}
+    [event] = read_events(tmp_path)
+    assert event["turn"] == 1
+    assert "model endpoint unreachable" in event["errors"][0]
+
+
+def test_missing_model_settings_are_named(tmp_path):
+    settings = Settings.from_env({"DATA_DIR": str(tmp_path / "data")})
+    app = create_app(settings, ocr_engine=FakeOcr(), embedder=FakeEmbedder())
+
+    with TestClient(app) as client:
+        response = client.post("/chat", json={"message": WATER_QUESTION})
+
+    assert response.status_code == 503
+    assert "MODEL_NAME" in response.json()["detail"]
+
+
+def test_bracketed_years_are_not_taken_for_citations(make_client):
+    model = ScriptedModel(
+        Search("domestic water supply responsibility"),
+        Reply(
+            lambda outputs: (
+                "Under the rules revised in [2024], the Directorate is "
+                f"responsible [{first_citation(outputs)}]."
+            )
+        ),
+    )
+
+    with make_client(model) as client:
+        document_id = upload(client, RESPONSIBILITIES_PDF).json()["document_id"]
+        body = client.post("/chat", json={"message": WATER_QUESTION}).json()
+
+    assert body["citations"] == [{"document_id": document_id, "page": 1}]
+    assert "[2024]" in body["reply"]
+
+
+def test_search_failure_is_logged_as_a_turn_error(tmp_path):
+    settings = Settings.from_env({"DATA_DIR": str(tmp_path / "data")})
+    model = ScriptedModel(
+        Search("domestic water supply"), Reply("The Directorate is responsible.")
+    )
+    app = create_app(
+        settings,
+        ocr_engine=FakeOcr(),
+        embedder=FakeEmbedder(fail_on_call=1),
+        model=model,
+    )
+
+    with TestClient(app) as client:
+        body = client.post("/chat", json={"message": WATER_QUESTION}).json()
+
+    assert body["citations"] == []
+    assert "cannot verify" in body["reply"]
+    [event] = read_events(tmp_path)
+    assert "embedding service unavailable" in event["errors"][0]
