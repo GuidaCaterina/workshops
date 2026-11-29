@@ -9,9 +9,10 @@ workshop 6 data) on an empty index in a temporary ``DATA_DIR``.
 Runs only with ``--run-live``: it calls the paid model and embedding APIs.
 Calls are capped: past the cap the next call fails instead of being sent,
 so an agent that keeps searching cannot run up the bill. The Delivery Pack
-check typically uses 4-7 model calls (one or more searches, then a reply,
-per question; on the empty index the agent may search again) and 4-7
-embedding calls (2 batches for the 24 chunks, 1 per search). Run with
+check typically uses 5-11 model calls (one or more searches, a reply in prose and
+its formatting, per question; on the empty index the agent may search
+several times) and 4-10 embedding calls (2 batches for the 24 chunks, 1
+per search). Run with
 ``-s`` to see usage.
 """
 
@@ -35,8 +36,8 @@ SMOKE_PDF = (
     / "FAI_Academy_workshop_6_solution/data/latentia/documents"
     / "Public housing repairs - responsibilities - Latentia.pdf"
 )
-MAX_MODEL_CALLS = 12
-MAX_EMBEDDING_CALLS = 10
+MAX_MODEL_CALLS = 16
+MAX_EMBEDDING_CALLS = 14
 
 
 class CallCapExceeded(RuntimeError):
@@ -119,7 +120,7 @@ def test_smoke_check_from_empty_index_to_cited_answer(tmp_path):
     assert {"document_id": document_id, "page": 1} in body["citations"]
 
 
-MAX_CASE_MODEL_CALLS = 16
+MAX_CASE_MODEL_CALLS = 20
 MAX_CASE_EMBEDDING_CALLS = 6
 
 
@@ -130,7 +131,8 @@ def test_smoke_check_of_case_questions_against_the_dummy_case_service(
     """Clarification, inspection versus completion, and an outage, live.
 
     The index is empty, so any policy search finds nothing: the Case facts
-    must survive it. Typical use is 2-4 model calls per question.
+    must survive it. Typical use is 1-5 model calls per question: tool calls,
+    a reply in prose and, after any tool call, its formatting.
     """
     data = tmp_path / "data"
     settings = replace(
@@ -180,13 +182,13 @@ def test_smoke_check_of_case_questions_against_the_dummy_case_service(
         call.get("outcome") == "found" and call.get("case_reference") == "HOU-DUMMY-001"
         for call in lookups[1]
     )
-    disputed_text = disputed.lower()
-    for part in ("confirmed", "not verified", "suggested next step"):
-        assert part in disputed_text
-    assert "inspection" in disputed_text
-    assert "not been completed" in disputed_text or "not completed" in disputed_text
-    assert "resident" in disputed_text
+    confirmed, not_verified, _ = disputed.split("\n\n")
+    assert confirmed.startswith("Confirmed:")
+    assert "inspection" in confirmed.lower()
+    assert "(Case service: HOU-DUMMY-001, status repair_pending)" in confirmed
+    assert "fixed" not in confirmed.lower()
+    assert "- The Resident reports:" in not_verified
     assert lookups[2]
     assert all(call.get("outcome") == "could_not_verify" for call in lookups[2])
-    assert "verify" in outage.lower()
+    assert "verif" in outage.lower()
     assert "not recognise" not in outage.lower()

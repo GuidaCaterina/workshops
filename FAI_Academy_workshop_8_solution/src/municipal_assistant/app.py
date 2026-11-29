@@ -4,12 +4,12 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from functools import cache
 
-from agents import Agent, Model
+from agents import Model
 from fastapi import Cookie, FastAPI, File, HTTPException, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from .agent import TurnContext, build_agent, chat_model
+from .agent import Assistant, build_agent, chat_model
 from .cases import CaseService
 from .chat import ChatFailed, ChatService
 from .config import ConfigurationError, Settings, load_settings
@@ -48,7 +48,7 @@ def create_app(
     embeddings = embedder or OpenAIEmbedder(settings)
 
     @cache
-    def agent() -> Agent[TurnContext]:
+    def assistant() -> Assistant:
         """Built on the first chat, so the app starts without model settings."""
         return build_agent(model or chat_model(settings))
 
@@ -65,7 +65,7 @@ def create_app(
         )
         cases = CaseService(settings)
         app.state.chat = ChatService(
-            agent,
+            assistant,
             embeddings,
             index,
             cases,

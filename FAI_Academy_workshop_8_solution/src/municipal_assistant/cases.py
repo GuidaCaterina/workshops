@@ -51,9 +51,10 @@ class CaseService:
         return await self._get("/cases", _is_case_list)
 
     async def get_case(self, case_reference: str) -> CaseLookup:
-        path = f"/cases/{quote(case_reference, safe='')}"
         return await self._get(
-            path, lambda body: _is_case(body, case_reference), not_found=True
+            f"/cases/{quote(case_reference, safe='')}",
+            lambda body: _is_case(body, case_reference),
+            not_found=True,
         )
 
     async def aclose(self) -> None:

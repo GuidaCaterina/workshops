@@ -130,7 +130,7 @@ curl -c jar -b jar -H 'Content-Type: application/json' \
 
 Delete the cookie jar to start a new chat. The single agent (ADR 0001,
 `src/municipal_assistant/agent.py`) runs on `MODEL_NAME` over Chat
-Completions, at most 8 model turns per message. Its tool `search_policies`
+Completions, at most 8 model turns per message, plus one formatter call. Its tool `search_policies`
 embeds the query the agent writes and returns up to 5 ready chunks (whole
 chunks within 3000 tokens), each numbered for this turn only. The agent
 cites those numbers; the app keeps only numbers returned in the turn, takes
@@ -171,15 +171,42 @@ Each lookup has one of three outcomes: `found` (the record),
 `unknown_reference` (404: the service does not recognise the reference) or
 `could_not_verify` (503, timeout, network error, other status, malformed
 body or missing settings: never reported as a Case that does not exist).
-About a Case the reply is short, in three parts: **Confirmed**, **Not
-verified or unknown**, **Suggested next step**. A recorded inspection is
-not a completed repair, and what the Resident reports stays separate from
-what the Case records. Policy statements keep their citations next to the
-Case data; if the policy search fails, the verified Case facts stay in the
-reply. If the policy search finds nothing and no Case was read either, the
-reply is the prudent "cannot verify", preceded by what the Case lookups
-established (could not verify, unknown reference, or which Case is meant). The event log adds each Case call: request line, HTTP status,
-outcome, record read, error and duration, never the token.
+
+Each turn's answer goes through two model calls when the agent used a
+tool (ADR 0003; `src/municipal_assistant/investigation.py`, adapted from
+the workshop 7 `Investigation`, `Fact` and `release_answer`). The agent first
+replies in prose with its tools (instructions `agent_instructions_v2`).
+A formatter call without tools, with reasoning off and the strict schema
+sent, then turns that reply into an `Investigation`: `outcome`, `message`,
+`confirmed` Facts (`case_service` with a Case reference, or `policy` with
+citation numbers), `resident_reports`, `not_verified` and `next_steps`.
+The schema is kept out of the agent's own calls, because with it the model
+tended to answer at once without calling the tools. A turn without tool
+calls (a greeting, a clarification) skips the formatter.
+
+The app then releases only what the turn supports. A Case Fact stays only
+if `get_case` read that Case in the turn (listing the Cases is not
+enough), and the app adds the Case reference and the recorded status. A
+policy Fact stays only with valid citation numbers; citation markers in
+any other text are removed. Every failed Case lookup is stated by the app
+in its own words (unknown reference, or could not verify, never "does not
+exist"). What the Resident reports is always shown as
+"The Resident reports: …" under "Not verified or unknown", never as
+confirmed. Dropped Facts are noted in the reply and logged; the others
+stay. The app writes the reply in three parts: **Confirmed**, **Not
+verified or unknown**, **Suggested next step**, or only the `message` for
+a greeting or a clarification question. A final output that is not a
+valid `Investigation`, or the turn limit, still shows the Cases read,
+with a note; without any Case read, an invalid output gives "I could not
+prepare a reliable answer this time". A recorded inspection is not a completed repair. If the policy
+search finds nothing and no Case was read either, the reply is the prudent
+"cannot verify", preceded by what the Case lookups established (could not
+verify, unknown reference, or which Case is meant). A repeated read of the
+same Case in a turn gets the first observation back without a new call.
+
+The event log adds each Case call (request line, HTTP status, outcome,
+record read, error and duration, never the token), the reply in prose and the
+`Investigation` before release.
 
 ```bash
 uv run pytest tests/test_case_chat.py   # scripted model, real Dummy case service

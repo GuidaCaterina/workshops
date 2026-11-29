@@ -8,6 +8,7 @@ PDFs are generated here.
 
 import json
 from collections.abc import Callable
+from typing import Any
 
 from agents import Model, ModelResponse, Usage
 from fastapi.testclient import TestClient
@@ -51,25 +52,86 @@ class Search(Call):
         super().__init__("search_policies", query=query)
 
 
-class Reply:
-    """Script step: final answer; ``text`` may depend on the tool outputs seen."""
+def investigation(
+    outcome: str = "answered",
+    message: str = "",
+    confirmed: list[dict] | None = None,
+    resident_reports: list[str] | None = None,
+    not_verified: list[str] | None = None,
+    next_steps: list[str] | None = None,
+) -> str:
+    """The agent's final output: an ``Investigation`` as JSON text."""
+    return json.dumps(
+        {
+            "outcome": outcome,
+            "message": message,
+            "confirmed": confirmed or [],
+            "resident_reports": resident_reports or [],
+            "not_verified": not_verified or [],
+            "next_steps": next_steps or [],
+        }
+    )
 
-    def __init__(self, text: str | Callable[[list[str]], str]):
-        self.text = text
+
+def policy(text: str, *citations: int) -> dict:
+    """A confirmed Fact from the policy passages with these citation numbers."""
+    return {
+        "source": "policy",
+        "text": text,
+        "case_reference": None,
+        "citations": list(citations),
+    }
+
+
+def case(text: str, case_reference: str | None) -> dict:
+    """A confirmed Fact from the Case service about this Case."""
+    return {
+        "source": "case_service",
+        "text": text,
+        "case_reference": case_reference,
+        "citations": [],
+    }
+
+
+class Reply:
+    """Script step: final text exactly as given (a reply in prose, or any output)."""
+
+    def __init__(self, text: str):
+        self.render: Callable[[list[str]], str] = lambda outputs: text
+
+
+class Answer(Reply):
+    """Script step: the formatter's ``Investigation``; may depend on tool outputs."""
+
+    def __init__(self, fields: dict[str, Any] | Callable[[list[str]], dict[str, Any]]):
+        def render(outputs: list[str]) -> str:
+            values = fields if isinstance(fields, dict) else fields(outputs)
+            return investigation(**values)
+
+        self.render = render
+
+
+PROSE = Reply("A reply in prose for the formatter.")
 
 
 class ScriptedModel(Model):
-    """Plays the given steps in order and records what the agent sent it."""
+    """Plays the given steps in order and records what the agent sent it.
+
+    ``tool_outputs`` keeps the tool results of the latest call that had any,
+    so the formatter's step, after the agent's prose reply, can depend on them.
+    """
 
     def __init__(self, *steps: Call | Reply):
         self.steps = list(steps)
         self.inputs: list[list[dict]] = []
+        self.tool_outputs: list[str] = []
 
     async def get_response(self, system_instructions, input, *args, **kwargs):
         items = (
             [{"role": "user", "content": input}] if isinstance(input, str) else input
         )
         self.inputs.append([dict(item) for item in items])
+        self.tool_outputs = tool_outputs(items) or self.tool_outputs
         step = self.steps.pop(0)
         n = len(self.inputs)
         if isinstance(step, Call):
@@ -81,11 +143,7 @@ class ScriptedModel(Model):
                 arguments=json.dumps(step.arguments),
             )
         else:
-            text = (
-                step.text
-                if isinstance(step.text, str)
-                else step.text(tool_outputs(items))
-            )
+            text = step.render(self.tool_outputs)
             output = ResponseOutputMessage(
                 type="message",
                 id=f"msg_{n}",
@@ -120,7 +178,9 @@ def staff_messages(items) -> list[str]:
 def test_empty_index_gives_a_prudent_reply_without_citations(make_client):
     unsupported = "The Directorate is always responsible for the water supply."
     model = ScriptedModel(
-        Search("domestic water supply responsibility"), Reply(unsupported)
+        Search("domestic water supply responsibility"),
+        PROSE,
+        Answer({"confirmed": [policy(unsupported, 1)]}),
     )
 
     with make_client(model) as client:
@@ -130,7 +190,7 @@ def test_empty_index_gives_a_prudent_reply_without_citations(make_client):
     body = response.json()
     assert body["citations"] == []
     assert "cannot verify" in body["reply"]
-    assert "No passages" in tool_outputs(model.inputs[-1])[0]
+    assert "No passages" in model.tool_outputs[0]
 
 
 def test_a_greeting_without_search_is_answered_as_written(make_client):
@@ -149,11 +209,16 @@ def first_citation(outputs: list[str]) -> int:
 def test_answer_cites_the_uploaded_document_and_page_from_chunk_metadata(make_client):
     model = ScriptedModel(
         Search("domestic water supply responsibility directorate home"),
-        Reply(
-            lambda outputs: (
-                "The Directorate is responsible for the domestic water "
-                f"supply [{first_citation(outputs)}]."
-            )
+        PROSE,
+        Answer(
+            lambda outputs: {
+                "confirmed": [
+                    policy(
+                        "The Directorate is responsible for the domestic water supply.",
+                        first_citation(outputs),
+                    )
+                ]
+            }
         ),
     )
 
@@ -172,7 +237,8 @@ def test_answer_cites_the_uploaded_document_and_page_from_chunk_metadata(make_cl
 def test_citation_to_a_chunk_not_returned_is_discarded(make_client):
     model = ScriptedModel(
         Search("domestic water supply responsibility"),
-        Reply("The Directorate is responsible for the water supply [9]."),
+        PROSE,
+        Answer({"confirmed": [policy("The Directorate is responsible for it.", 9)]}),
     )
 
     with make_client(model) as client:
@@ -217,10 +283,13 @@ def test_same_cookie_continues_the_chat_and_no_cookie_starts_a_new_one(make_clie
 def test_previous_turn_passages_are_not_carried_into_the_history(make_client):
     model = ScriptedModel(
         Search("domestic water supply"),
-        Reply(
-            lambda outputs: (
-                f"The Directorate is responsible [{first_citation(outputs)}]."
-            )
+        PROSE,
+        Answer(
+            lambda outputs: {
+                "confirmed": [
+                    policy("The Directorate is responsible.", first_citation(outputs))
+                ]
+            }
         ),
         Reply("Earlier passages cannot be cited [1]."),
     )
@@ -244,13 +313,17 @@ def test_event_log_records_each_turn_with_its_chunks_and_no_secrets(
 ):
     model = ScriptedModel(
         Search("domestic water supply responsibility"),
-        Reply(
-            lambda outputs: (
-                f"The Directorate is responsible [{first_citation(outputs)}]."
-            )
+        PROSE,
+        Answer(
+            lambda outputs: {
+                "confirmed": [
+                    policy("The Directorate is responsible.", first_citation(outputs))
+                ]
+            }
         ),
         Search("hot water cylinder"),
-        Reply("It is covered [42]."),
+        PROSE,
+        Answer({"confirmed": [policy("It is covered.", 42)]}),
     )
     secrets = {
         "OPENAI_API_KEY": "sk-test-secret",
@@ -311,11 +384,17 @@ def test_missing_model_settings_are_named(tmp_path):
 def test_bracketed_years_are_not_taken_for_citations(make_client):
     model = ScriptedModel(
         Search("domestic water supply responsibility"),
-        Reply(
-            lambda outputs: (
-                "Under the rules revised in [2024], the Directorate is "
-                f"responsible [{first_citation(outputs)}]."
-            )
+        PROSE,
+        Answer(
+            lambda outputs: {
+                "confirmed": [
+                    policy(
+                        "Under the rules revised in [2024], the Directorate is "
+                        "responsible.",
+                        first_citation(outputs),
+                    )
+                ]
+            }
         ),
     )
 
@@ -330,7 +409,9 @@ def test_bracketed_years_are_not_taken_for_citations(make_client):
 def test_search_failure_is_logged_as_a_turn_error(tmp_path):
     settings = Settings.from_env({"DATA_DIR": str(tmp_path / "data")})
     model = ScriptedModel(
-        Search("domestic water supply"), Reply("The Directorate is responsible.")
+        Search("domestic water supply"),
+        PROSE,
+        Answer({"confirmed": [policy("The Directorate is responsible.", 1)]}),
     )
     app = create_app(
         settings,
