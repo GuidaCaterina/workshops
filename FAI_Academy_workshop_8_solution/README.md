@@ -140,8 +140,10 @@ the reply. The reply becomes a prudent "cannot verify" with
 or failed search) or when it cites a chunk that was not returned.
 
 Sessions live in memory (a restart starts every chat afresh). The history
-keeps only Staff messages and final replies, trimmed to 6000 tokens, so
-earlier passages are never cited again. Every turn is appended to
+keeps only Staff messages and final replies, so earlier passages are never
+cited again. As in workshop 6, the saved history stays whole and each turn
+sends the agent a copy without its oldest pairs, within 6000 tokens counted
+as text plus 4 tokens per message. Every turn is appended to
 `DATA_DIR/events.jsonl`: session ID (the cookie value), turn number, tool
 calls with the chunks returned (text, document, pages), citations, errors
 and duration; no settings, tokens or keys. Errors: 502 when the model fails,

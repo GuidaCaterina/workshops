@@ -19,8 +19,10 @@ from openai.types.responses import (
 )
 from test_documents import FakeEmbedder, FakeOcr, native_pdf, upload
 
+from municipal_assistant import sessions
 from municipal_assistant.app import create_app
 from municipal_assistant.config import Settings
+from municipal_assistant.documents.chunking import count_tokens
 
 WATER_QUESTION = (
     "Who is responsible for the domestic water supply in a directorate home?"
@@ -349,3 +351,40 @@ def test_search_failure_is_logged_as_a_turn_error(tmp_path):
     assert "cannot verify" in body["reply"]
     [event] = read_events(tmp_path)
     assert "embedding service unavailable" in event["errors"][0]
+
+
+def test_history_budget_counts_four_tokens_of_overhead_per_message(
+    make_client, monkeypatch
+):
+    question, answer = "Who repairs boilers?", "The repairs team does."
+    text_only = count_tokens(question) + count_tokens(answer)
+    # The text alone fits; with 4 tokens per message (8 for the pair) it does not.
+    monkeypatch.setattr(sessions, "HISTORY_TOKEN_BUDGET", text_only + 7)
+    model = ScriptedModel(Reply(answer), Reply("Anything else?"))
+
+    with make_client(model) as client:
+        client.post("/chat", json={"message": question})
+        client.post("/chat", json={"message": "Thanks"})
+
+    assert model.inputs[1] == [{"role": "user", "content": "Thanks"}]
+
+
+def test_trimming_reduces_what_the_agent_sees_but_keeps_the_saved_history(
+    make_client, monkeypatch
+):
+    monkeypatch.setattr(sessions, "HISTORY_TOKEN_BUDGET", 20)
+    model = ScriptedModel(*(Reply(f"Reply {n}.") for n in range(1, 5)))
+
+    with make_client(model) as client:
+        for n in range(1, 4):
+            client.post("/chat", json={"message": f"Question {n}"})
+        monkeypatch.setattr(sessions, "HISTORY_TOKEN_BUDGET", 6000)
+        client.post("/chat", json={"message": "Question 4"})
+
+    assert staff_messages(model.inputs[2]) == ["Question 2", "Question 3"]
+    assert staff_messages(model.inputs[3]) == [
+        "Question 1",
+        "Question 2",
+        "Question 3",
+        "Question 4",
+    ]

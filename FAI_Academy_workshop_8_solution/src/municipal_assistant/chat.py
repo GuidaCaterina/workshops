@@ -78,7 +78,7 @@ class ChatService:
                 )
 
             items: list[TResponseInputItem] = [
-                *session.history,
+                *session.context_history(),
                 {"role": "user", "content": message},
             ]
             try:

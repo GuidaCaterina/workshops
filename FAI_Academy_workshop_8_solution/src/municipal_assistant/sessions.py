@@ -2,8 +2,11 @@
 
 Follows the memory of workshops 3-6 (``conversation.py`` and
 ``context.py``): the history holds only Staff messages and the assistant's
-final replies, and the oldest exchanges are dropped when it exceeds the
-context budget. Tool calls and passages are not kept: policy facts must come
+final replies. As in ``prepare_context``, the saved history stays whole and
+each turn sends the agent a copy reduced by ``truncate_oldest``: the oldest
+user/assistant pairs are dropped until it fits the budget, counting each
+message's text plus 4 tokens of overhead for role and separators. Tool
+calls and passages are not kept: policy facts must come
 from chunks retrieved in the current turn, and their citation numbers are
 valid only within it. No database: a restart starts every chat afresh.
 """
@@ -17,6 +20,7 @@ from agents import TResponseInputItem
 from .documents.chunking import count_tokens
 
 HISTORY_TOKEN_BUDGET = 6000
+MESSAGE_OVERHEAD = 4
 
 
 @dataclass
@@ -31,8 +35,13 @@ class Session:
             {"role": "user", "content": message},
             {"role": "assistant", "content": reply},
         ]
-        while len(self.history) > 2 and _tokens(self.history) > HISTORY_TOKEN_BUDGET:
-            self.history = self.history[2:]
+
+    def context_history(self) -> list[TResponseInputItem]:
+        """The most recent complete pairs that fit the budget; the history is unchanged."""
+        trimmed = list(self.history)
+        while trimmed and _message_tokens(trimmed) > HISTORY_TOKEN_BUDGET:
+            trimmed = trimmed[2:]  # Drop the oldest user + assistant pair.
+        return trimmed
 
 
 class SessionStore:
@@ -48,5 +57,9 @@ class SessionStore:
         return session
 
 
-def _tokens(history: list[TResponseInputItem]) -> int:
-    return sum(count_tokens(str(item.get("content", ""))) for item in history)
+def _message_tokens(messages: list[TResponseInputItem]) -> int:
+    """Message text plus the per-message overhead, as in workshop 6 ``context.py``."""
+    return sum(
+        count_tokens(str(message.get("content", ""))) + MESSAGE_OVERHEAD
+        for message in messages
+    )
