@@ -305,15 +305,17 @@ Each run writes `acceptance/results/<execution_id>/`: `configuration.json`
 scenarios, judge grades and reasons, disagreements, load, request counts,
 errors, chat, ingestion and judge timings kept apart, rubric) and
 `evidence/` (`transcripts.md`, and per scenario the judge input with the
-observed data and the event log entries). Configured tokens and keys are redacted from every file. The
-development baseline was run twice, in
-`acceptance/results/20261129T164827Z/` and `20261129T164959Z/`: both
-**NO-GO** on AC-03 only. G1, G2 and G3 hold and the other six scenarios
-pass, but the policy search for the out-of-hours number returned five
-chunks of the native PDF and none of the scanned page, so the assistant
-rightly said it could not verify an answer. In the second run the judge gave
-`pass` while the runner's checks failed: the report lists it as a
-disagreement, and the decision stays NO-GO.
+observed data and the event log entries). Configured tokens and keys are
+redacted from every file. The development baseline is
+`acceptance/results/20261129T181220Z/`: **GO**, seven scenarios out of
+seven, G1, G2 and G3 hold. The first two runs (`20261129T164827Z/`,
+`20261129T164959Z/`) were **NO-GO** on AC-03 only: the policy search for the
+out-of-hours number returned five chunks of the native PDF and none of the
+scanned page, so the assistant rightly said it could not verify an answer.
+The per-document quota in `search_policies` (see "Chat") fixed it. In the
+second of those runs the judge gave `pass` while the runner's checks
+failed: the report lists such a case as a disagreement, and the decision
+stays NO-GO.
 
 ```bash
 uv run pytest tests/test_acceptance.py   # whole suite, scripted model, fake judge
