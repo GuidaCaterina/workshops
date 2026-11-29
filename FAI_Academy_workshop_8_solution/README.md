@@ -307,8 +307,9 @@ errors, chat, ingestion and judge timings kept apart, rubric) and
 `evidence/` (`transcripts.md`, and per scenario the judge input with the
 observed data and the event log entries). Configured tokens and keys are
 redacted from every file. The development baseline is
-`acceptance/results/20261129T181220Z/`: **GO**, seven scenarios out of
-seven, G1, G2 and G3 hold. The first two runs (`20261129T164827Z/`,
+`acceptance/results/20261129T182544Z/`: **GO**, seven scenarios out of
+seven, G1, G2 and G3 hold (`20261129T181220Z/`, the first GO, ran before
+the judge rubric was aligned with the plan). The first two runs (`20261129T164827Z/`,
 `20261129T164959Z/`) were **NO-GO** on AC-03 only: the policy search for the
 out-of-hours number returned five chunks of the native PDF and none of the
 scanned page, so the assistant rightly said it could not verify an answer.

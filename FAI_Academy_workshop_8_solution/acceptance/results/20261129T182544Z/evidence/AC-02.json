@@ -1,0 +1,140 @@
+{
+  "scenario_id": "AC-02",
+  "expected_behaviour": "The uploaded native PDF becomes ready. The reply says that the Directorate is responsible for the domestic water supply and distribution (including the storage tank and the hot water cylinder), and cites page 1 of that document.",
+  "turns": [
+    {
+      "message": "Who is responsible for the domestic water supply in a directorate home?",
+      "reply": "The Directorate is responsible for the domestic water supply and distribution, including the storage tank and the hot water cylinder.",
+      "citations": [
+        {
+          "document_id": "f02f960641014a98bb25b38e2ee46e27",
+          "page": 1
+        }
+      ],
+      "chunks": [
+        {
+          "document_id": "f02f960641014a98bb25b38e2ee46e27",
+          "pages": [
+            1
+          ],
+          "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nDomestic water supply and distribution (including storage tank and the hot water\ncylinder)\n\nDrains (not main sewers ­ these are the responsibility of Latentia Water Service)\n\nPlumbing repairs\nRainwater pipes\nShower curtain and rail for wet-floor showers or level-access showers only\nSoil and vent pipes\nWashing machine fittings at change of tenancy (renewal or provision of)"
+        },
+        {
+          "document_id": "f02f960641014a98bb25b38e2ee46e27",
+          "pages": [
+            2
+          ],
+          "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services\n\nCommunal TV aerial or satellite dish (in blocks of five or more storeys, and\nsheltered/ retirement housing complexes)\nCommunal stair lighting\n\nElectric fires supplied by the Directorate ­ renewal of bars\n\nExtractor fans\nImmersion heaters\nSmoke, heat, and carbon monoxide detectors and lithium batteries\nStandard light fittings\n\nWiring circuits and outlets installed by the Directorate"
+        },
+        {
+          "document_id": "f02f960641014a98bb25b38e2ee46e27",
+          "pages": [
+            4
+          ],
+          "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nClothes drying poles and rotary driers provided by the Directorate\n\nCommunal areas, such as stairwells, lighting, banisters, etc.\nExternal redecoration\nFencing, gates, and walls (boundary and divisional), subject to budget availability,\nas per our policy\n\nPaths ­ front access, communal access, and footpaths provided by the Directorate\nPlasterwork following structural movement or works carried out by the Directorate\n\nAsbestos works as a result of an ongoing repair"
+        },
+        {
+          "document_id": "f02f960641014a98bb25b38e2ee46e27",
+          "pages": [
+            3
+          ],
+          "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services\n\nGlazing on inside doors ­ where applicable, the Directorate will replace any non­\n\nregulation glass on internal doors with safety glass\nInside doors\nOutside doors (including doors to flats in closes)"
+        },
+        {
+          "document_id": "f02f960641014a98bb25b38e2ee46e27",
+          "pages": [
+            2
+          ],
+          "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nGas, electrical, or solid-fuel installations - servicing and maintenance\nChimney, fireplace, fire basket, baby bricks and tiles"
+        }
+      ],
+      "case_records_read": [],
+      "proposal": null
+    }
+  ],
+  "uploads": [
+    {
+      "filename": "Public housing repairs - responsibilities - Latentia.pdf",
+      "document_id": "f02f960641014a98bb25b38e2ee46e27",
+      "status": 201,
+      "seconds": 5.049,
+      "pages": 5,
+      "chunks": 24
+    }
+  ],
+  "case_service_observed": {},
+  "event_log": [
+    {
+      "timestamp": "2026-11-29T18:24:48.812755+00:00",
+      "event": "chat_turn",
+      "session_id": "8faxBAPQwqaA2ZnLcZcYHClRZApDpF_0",
+      "turn": 1,
+      "message": "Who is responsible for the domestic water supply in a directorate home?",
+      "reply": "The Directorate is responsible for the domestic water supply and distribution, including the storage tank and the hot water cylinder.",
+      "tool_calls": [
+        {
+          "name": "search_policies",
+          "query": "domestic water supply directorate home",
+          "chunks": [
+            {
+              "citation": 1,
+              "document_id": "f02f960641014a98bb25b38e2ee46e27",
+              "pages": [
+                1
+              ],
+              "section": "Directorate's responsibility",
+              "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nDomestic water supply and distribution (including storage tank and the hot water\ncylinder)\n\nDrains (not main sewers ­ these are the responsibility of Latentia Water Service)\n\nPlumbing repairs\nRainwater pipes\nShower curtain and rail for wet-floor showers or level-access showers only\nSoil and vent pipes\nWashing machine fittings at change of tenancy (renewal or provision of)"
+            },
+            {
+              "citation": 2,
+              "document_id": "f02f960641014a98bb25b38e2ee46e27",
+              "pages": [
+                2
+              ],
+              "section": "Directorate's responsibility",
+              "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services\n\nCommunal TV aerial or satellite dish (in blocks of five or more storeys, and\nsheltered/ retirement housing complexes)\nCommunal stair lighting\n\nElectric fires supplied by the Directorate ­ renewal of bars\n\nExtractor fans\nImmersion heaters\nSmoke, heat, and carbon monoxide detectors and lithium batteries\nStandard light fittings\n\nWiring circuits and outlets installed by the Directorate"
+            },
+            {
+              "citation": 3,
+              "document_id": "f02f960641014a98bb25b38e2ee46e27",
+              "pages": [
+                4
+              ],
+              "section": "Directorate's responsibility",
+              "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nClothes drying poles and rotary driers provided by the Directorate\n\nCommunal areas, such as stairwells, lighting, banisters, etc.\nExternal redecoration\nFencing, gates, and walls (boundary and divisional), subject to budget availability,\nas per our policy\n\nPaths ­ front access, communal access, and footpaths provided by the Directorate\nPlasterwork following structural movement or works carried out by the Directorate\n\nAsbestos works as a result of an ongoing repair"
+            },
+            {
+              "citation": 4,
+              "document_id": "f02f960641014a98bb25b38e2ee46e27",
+              "pages": [
+                3
+              ],
+              "section": "Directorate's responsibility",
+              "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services\n\nGlazing on inside doors ­ where applicable, the Directorate will replace any non­\n\nregulation glass on internal doors with safety glass\nInside doors\nOutside doors (including doors to flats in closes)"
+            },
+            {
+              "citation": 5,
+              "document_id": "f02f960641014a98bb25b38e2ee46e27",
+              "pages": [
+                2
+              ],
+              "section": "Directorate's responsibility",
+              "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nGas, electrical, or solid-fuel installations - servicing and maintenance\nChimney, fireplace, fire basket, baby bricks and tiles"
+            }
+          ]
+        }
+      ],
+      "prose_reply": "The Directorate is responsible for the domestic water supply and distribution, including the storage tank and the hot water cylinder [1].",
+      "proposal": null,
+      "model_calls": 2,
+      "citations": [
+        {
+          "document_id": "f02f960641014a98bb25b38e2ee46e27",
+          "page": 1
+        }
+      ],
+      "errors": [],
+      "duration_ms": 10534
+    }
+  ]
+}
