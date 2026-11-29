@@ -236,6 +236,12 @@ dal modello che scrive le risposte.
 - **Prova finale:** i parametri punteranno agli embeddings
   serviti da vLLM.
 
+> **⚠️ Ripiego temporaneo (29/11/2026):** finché il docente
+> non abilita `qwen/qwen3-embedding-4b` sul workspace OpenRouter,
+> in sviluppo si usa `openai/text-embedding-3-small`. Il codice
+> non cambia. Dettagli e passi per tornare a Qwen nella sezione
+> Modelli di [plan.md](../plan.md).
+
 ## Quando il documento è `ready`
 
 Il server non deve rispondere `ready` solo perché ha

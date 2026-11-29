@@ -81,8 +81,10 @@ The pipeline (`src/municipal_assistant/documents/`) adapts workshop 5 and 6:
 - **Chunks**: workshop 5 budgets (`cl100k_base`, 400/512 tokens, 50 overlap),
   prefixed by title and section. A chunk never crosses a section or a page,
   so it cites exactly one page (from 1).
-- **Index**: embeddings from `EMBEDDING_MODEL`, stored in local Qdrant at
-  `QDRANT_PATH` (collection `policy_chunks`, created by the first upload).
+- **Index**: embeddings from `EMBEDDING_MODEL` (temporarily
+  `openai/text-embedding-3-small` in development, see below), stored in
+  local Qdrant at `QDRANT_PATH` (collection `policy_chunks`, created by the
+  first upload).
   Chunks are written as `processing` and switched to `ready` at the end;
   search returns only `ready` chunks, and any failure removes them.
 
@@ -91,6 +93,12 @@ The PDF and its status record (`processing`, `ready` or `failed`, with the
 technical error) are kept in `DATA_DIR/documents/<document_id>/`. Errors:
 422 for a file that is not a readable PDF or has no text, 502 when
 processing or embeddings fail, 503 when embedding settings are missing.
+
+> **Temporary embedding model.** Development uses
+> `openai/text-embedding-3-small` until `qwen/qwen3-embedding-4b`, the model
+> vLLM will serve on release day, is enabled on the academy OpenRouter
+> workspace. When switching, use an empty `QDRANT_PATH` and upload the PDFs
+> again. Details in `plan/plan.md`, section "Modelli".
 
 For an empty-index test, point `DATA_DIR` and `QDRANT_PATH` to a new folder.
 The first run downloads the `cl100k_base` tokenizer file once.

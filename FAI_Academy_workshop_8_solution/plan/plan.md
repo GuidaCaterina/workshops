@@ -112,6 +112,13 @@ Scelti il 28/11/2026 tra i modelli aperti usati nei workshop precedenti, in base
 | Embedding | `qwen/qwen3-embedding-4b` (Qwen3-Embedding-4B, vettori da 2560) | `qwen/qwen3-embedding-4b` | Modalità embedding (pooling) di vLLM, circa 12 GB in FP8 |
 | Judge | Da decidere | Provider esterno | Non gira sulla Spark |
 
+> **⚠️ Ripiego temporaneo per gli embedding (29/11/2026).** Il workspace OpenRouter dell’academy consente solo i tre modelli di embedding del Workshop 6, non `qwen/qwen3-embedding-4b`. Va chiesto al docente di abilitarlo, come prevede la traccia (“send me the model names”). Nel frattempo in sviluppo si usa `openai/text-embedding-3-small` (vettori da 1536).
+>
+> - **Non preclude le fasi successive**: il codice non dipende dal modello. Nome ed endpoint vengono da `EMBEDDING_MODEL` e `EMBEDDING_BASE_URL`, e la collezione Qdrant nasce al primo upload con la dimensione dei vettori ricevuti.
+> - **Non vale per la prova**: la traccia chiede embeddings serviti da vLLM sulla Spark, e `text-embedding-3-small` è proprietario e non servibile da vLLM.
+> - **Al ritorno a Qwen**: rimettere `EMBEDDING_MODEL=qwen/qwen3-embedding-4b`, usare un `QDRANT_PATH` vuoto e ricaricare i PDF (l’app rifiuta vettori di dimensione diversa da quelli già indicizzati).
+> - **Fasi 3 e 6**: rifare con Qwen le misure di qualità del retrieval prima della consegna. Non tarare soglie di similarità sui punteggi di questo modello: le distribuzioni dei punteggi cambiano da un modello all’altro. Qwen3-Embedding consiglia un’istruzione davanti alle query di ricerca, da valutare quando si torna a Qwen.
+
 Motivi della scelta:
 
 - **Qwen3.6-35B-A3B** era già nel Workshop 7. È un modello MoE: usa circa 3 miliardi di parametri per parola, quindi sulla Spark è molto più veloce di un modello denso di taglia simile. È il modello più documentato sulla Spark per agenti con strumenti.
