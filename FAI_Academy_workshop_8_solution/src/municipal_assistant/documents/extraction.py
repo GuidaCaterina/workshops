@@ -6,7 +6,9 @@ hash; an uploaded PDF has never been reviewed, so here every visible image
 large enough to hold text is sent to OCR, while small images (logos, icons)
 are skipped. Images already covered by native text (a scan with a text
 layer, a background picture) are not sent to OCR either, so the same text
-is never indexed twice and a native PDF needs no OCR.
+is never indexed twice and a native PDF needs no OCR. Ruled tables inside
+scanned images keep their header and values (see ``raster_tables``), and a
+table that continues on the next page without its header inherits it.
 """
 
 import re
@@ -18,13 +20,18 @@ from typing import Literal
 
 import pymupdf
 
-from .ocr import OcrEngine
+from .ocr import OcrEngine, OcrLine
+from .raster_tables import Grid, fill_cells, find_grids
 
 OCR_DPI = 200
 MIN_OCR_IMAGE_FRACTION = 0.05
 MIN_NATIVE_CHARACTERS_OVER_IMAGE = 20
 HEADING_SIZE_RATIO = 1.2
 MAX_HEADING_CHARACTERS = 150
+# A page footer or running header between the two parts of a table.
+MAX_CONTINUATION_GAP_CHARACTERS = 200
+# Column boundaries must match within this fraction of the page width.
+COLUMN_TOLERANCE = 0.01
 
 Route = Literal["native", "ocr", "mixed", "empty"]
 
@@ -37,6 +44,9 @@ class ExtractionError(ValueError):
 class Table:
     header: list[str]
     rows: list[list[str]]
+    # Column boundaries as fractions of the page width, known for tables in
+    # scans: the evidence that a table continues on the next page.
+    columns: tuple[float, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -85,7 +95,7 @@ def extract_document(
         for number in range(1, pdf.page_count + 1):
             page = pdf.load_page(number - 1)
             page_blocks, route = _extract_page(page, number, ocr, body_size)
-            blocks.extend(page_blocks)
+            blocks.extend(_continue_table(blocks, page_blocks))
             routes[number] = route
         metadata_title = clean_text((pdf.metadata or {}).get("title") or "")
     if not any(block.text for block in blocks):
@@ -118,7 +128,7 @@ def _extract_page(
     placed: list[tuple[float, Block]] = []
     tables = _native_tables(page)
     for bbox, table in tables:
-        placed.append((bbox.y0, Block(number, "table", _table_text(table), table)))
+        placed.append((bbox.y0, _table_block(number, table)))
     native = False
     native_boxes: list[tuple[pymupdf.Rect, int]] = []
     for block in _text_layout(page)["blocks"]:
@@ -153,13 +163,9 @@ def _extract_page(
         covered = sum(n for box, n in native_boxes if _inside(box, bbox))
         if covered >= MIN_NATIVE_CHARACTERS_OVER_IMAGE:
             continue  # A text layer or text over a background: no OCR needed.
-        png = page.get_pixmap(
-            dpi=OCR_DPI, clip=bbox * page.rotation_matrix, alpha=False
-        ).tobytes("png")
-        text = clean_text("\n".join(ocr.recognize(png)))
-        if text:
-            recognised = True
-            placed.append((bbox.y0, Block(number, "text", text)))
+        found = _recognise_region(page, bbox, ocr, number)
+        recognised = recognised or bool(found)
+        placed.extend(found)
     placed.sort(key=lambda item: item[0])
     route: Route = (
         "mixed"
@@ -171,6 +177,103 @@ def _extract_page(
         else "empty"
     )
     return [block for _, block in placed], route
+
+
+def _recognise_region(
+    page: pymupdf.Page, bbox: pymupdf.Rect, ocr: OcrEngine, number: int
+) -> list[tuple[float, Block]]:
+    """OCR one image: ruled tables become table blocks, other lines text."""
+    pix = page.get_pixmap(dpi=OCR_DPI, clip=bbox * page.rotation_matrix, alpha=False)
+    png = pix.tobytes("png")
+    # Image pixels to unrotated PDF points, as in workshop 5 ``render_ocr_crop``.
+    scale = OCR_DPI / 72
+    to_pdf = (
+        pymupdf.Matrix(1 / scale, 0, 0, 1 / scale, pix.x / scale, pix.y / scale)
+        * page.derotation_matrix
+    )
+    width = (page.rect * page.derotation_matrix).width
+
+    def top(x: float, y: float) -> float:
+        return (pymupdf.Point(x, y) * to_pdf).y
+
+    lines = ocr.recognize(png)
+    grids = find_grids(png) if lines else []
+    placed: list[tuple[float, Block]] = []
+    tables: list[Grid] = []
+    for grid in grids:
+        rows = fill_cells(grid, lines)
+        if len(rows) >= 2:
+            tables.append(grid)
+            columns = tuple(
+                (pymupdf.Point(x, grid.ys[0]) * to_pdf).x / width for x in grid.xs
+            )
+            table = Table(rows[0], rows[1:], columns)
+            placed.append((top(grid.xs[0], grid.ys[0]), _table_block(number, table)))
+    free = [line for line in lines if not any(g.holds(line) for g in tables)]
+    # Text between tables stays one block per gap, in reading order.
+    boundaries = sorted(g.ys[0] for g in tables)
+    gaps: dict[int, list[OcrLine]] = {}
+    for line in free:
+        gap = sum(1 for y in boundaries if y <= line.top)
+        gaps.setdefault(gap, []).append(line)
+    for gap_lines in gaps.values():
+        text = clean_text("\n".join(line.text for line in gap_lines))
+        if text:
+            first = gap_lines[0]
+            placed.append((top(first.box[0], first.top), Block(number, "text", text)))
+    return placed
+
+
+def _continue_table(previous: list[Block], page_blocks: list[Block]) -> list[Block]:
+    """A page starting with a table that continues the last one gets its header.
+
+    Continuation needs evidence: the same column boundaries on both pages
+    (known for tables in scans), the new first row differing from the old
+    header, and at most a short footer or running header in between.
+    """
+    last = _edge_table(previous, from_end=True)
+    first = _edge_table(page_blocks, from_end=False)
+    if last is None or first is None:
+        return page_blocks
+    (_, last_block), (index, first_block) = last, first
+    old, new = last_block.table, first_block.table
+    assert old is not None and new is not None
+    if (
+        last_block.page != first_block.page - 1
+        or new.header == old.header
+        or not _same_columns(old, new)
+    ):
+        return page_blocks
+    table = Table(old.header, [new.header, *new.rows], new.columns)
+    return [
+        *page_blocks[:index],
+        _table_block(first_block.page, table),
+        *page_blocks[index + 1 :],
+    ]
+
+
+def _same_columns(old: Table, new: Table) -> bool:
+    return (
+        bool(old.columns)
+        and len(old.columns) == len(new.columns)
+        and all(
+            abs(a - b) <= COLUMN_TOLERANCE for a, b in zip(old.columns, new.columns)
+        )
+    )
+
+
+def _edge_table(blocks: list[Block], *, from_end: bool) -> tuple[int, Block] | None:
+    """The table nearest one edge of a page, past short lines only."""
+    order = range(len(blocks) - 1, -1, -1) if from_end else range(len(blocks))
+    skipped = 0
+    for index in order:
+        block = blocks[index]
+        if block.table is not None:
+            return index, block
+        skipped += len(block.text)
+        if skipped > MAX_CONTINUATION_GAP_CHARACTERS:
+            return None
+    return None
 
 
 def _ocr_regions(page: pymupdf.Page) -> list[pymupdf.Rect]:
@@ -222,6 +325,10 @@ def table_row(cells: list[str]) -> str:
 
 def table_header(table: Table) -> str:
     return table_row(table.header) + "\n" + table_row(["---"] * len(table.header))
+
+
+def _table_block(page: int, table: Table) -> Block:
+    return Block(page, "table", _table_text(table), table)
 
 
 def _table_text(table: Table) -> str:

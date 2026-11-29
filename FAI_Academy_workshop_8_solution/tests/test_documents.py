@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from municipal_assistant.app import create_app
 from municipal_assistant.config import Settings, load_settings
 from municipal_assistant.documents.embeddings import OpenAIEmbedder
-from municipal_assistant.documents.ocr import RapidOcrEngine
+from municipal_assistant.documents.ocr import OcrLine, RapidOcrEngine
 
 DIMENSIONS = 64
 
@@ -52,10 +52,14 @@ class FakeOcr:
         self.pages = list(pages)
         self.calls = 0
 
-    def recognize(self, png: bytes) -> list[str]:
+    def recognize(self, png: bytes) -> list[OcrLine]:
         assert png.startswith(b"\x89PNG")
         self.calls += 1
-        return self.pages.pop(0)
+        # One line under the other, as a page of plain text.
+        return [
+            OcrLine(text, (0.0, 30.0 * n, 400.0, 30.0 * n + 20))
+            for n, text in enumerate(self.pages.pop(0))
+        ]
 
 
 def native_pdf(*pages: tuple[str, str]) -> bytes:
@@ -260,6 +264,89 @@ def test_real_ocr_reads_a_scanned_page(make_client):
     assert response.status_code == 201
     assert "55 00 11" in hits[0].text
     assert hits[0].pages == [1]
+
+
+def scanned_table_page(
+    rows: list[list[str]],
+    *,
+    top: float,
+    intro: str = "",
+    widths: tuple[int, ...] = (220, 120, 120),
+) -> bytes:
+    """A page image with a bordered table, as in the Recycling Centre scan."""
+    source = pymupdf.open()
+    page = source.new_page(width=612, height=360)
+    if intro:
+        page.insert_text((72, top - 30), intro, fontsize=12)
+    page.insert_text((72, 345), "Latentia - page footer", fontsize=9)
+    height = 28
+    edges = [72.0]
+    for width in widths:
+        edges.append(edges[-1] + width)
+    bottom = top + height * len(rows)
+    for y in [top + height * n for n in range(len(rows) + 1)]:
+        page.draw_line((edges[0], y), (edges[-1], y), color=(0.6, 0.6, 0.6))
+    for x in edges:
+        page.draw_line((x, top), (x, bottom), color=(0.6, 0.6, 0.6))
+    for r, row in enumerate(rows):
+        for c, text in enumerate(row):
+            page.insert_text((edges[c] + 6, top + height * r + 18), text, fontsize=11)
+    return page.get_pixmap(dpi=150).tobytes("png")
+
+
+def test_scanned_table_keeps_header_and_values_across_pages(make_client):
+    header = ["Material", "Accepted", "Booking"]
+    pdf = pymupdf.open()
+    for image in (  # Short pages keep real OCR fast.
+        scanned_table_page(
+            [header, ["Bikes", "Yes", "No"], ["Tyres", "No", "No"]],
+            top=150,
+            intro="Recycling list for the centre",
+        ),
+        scanned_table_page(
+            [["Mattresses", "Yes", "Yes"], ["Paint", "No", "Yes"]], top=40
+        ),
+    ):
+        page = pdf.new_page(width=612, height=360)
+        page.insert_image(page.rect, stream=image)
+
+    with make_client(ocr=RapidOcrEngine()) as client:
+        response = upload(client, pdf.tobytes(), name="recycling.pdf")
+        hits = search(client, "material accepted booking", limit=10)
+
+    assert response.status_code == 201
+    tables = {hit.pages[0]: hit.text for hit in hits if "| --- |" in hit.text}
+    assert "| Material | Accepted | Booking |" in tables[1]
+    assert "| Bikes | Yes | No |" in tables[1]
+    # Page 2 continues the table without printing its header again.
+    assert "| Material | Accepted | Booking |" in tables[2]
+    assert "| Mattresses | Yes | Yes |" in tables[2]
+    assert "| Paint | No | Yes |" in tables[2]
+
+
+def test_new_scanned_table_on_next_page_keeps_its_own_header(make_client):
+    pdf = pymupdf.open()
+    for image in (
+        scanned_table_page(
+            [["Material", "Accepted", "Booking"], ["Bikes", "Yes", "No"]], top=150
+        ),
+        scanned_table_page(
+            [["Day", "Opens", "Closes"], ["Monday", "9am", "5pm"]],
+            top=70,
+            intro="Opening hours",
+            widths=(140, 160, 160),
+        ),
+    ):
+        page = pdf.new_page(width=612, height=360)
+        page.insert_image(page.rect, stream=image)
+
+    with make_client(ocr=RapidOcrEngine()) as client:
+        upload(client, pdf.tobytes(), name="centre.pdf")
+        hits = search(client, "opening hours day opens closes", limit=10)
+
+    tables = {hit.pages[0]: hit.text for hit in hits if "| --- |" in hit.text}
+    assert "| Day | Opens | Closes |" in tables[2]
+    assert "Material" not in tables[2]
 
 
 @pytest.mark.live

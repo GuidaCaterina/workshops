@@ -7,6 +7,7 @@ packaged with ``rapidocr`` itself, so no separate download step is needed.
 """
 
 import multiprocessing
+from dataclasses import dataclass
 from typing import Protocol
 
 TIMEOUT_SECONDS = 120
@@ -14,16 +15,34 @@ RETRIES = 1
 # Lines below this score are mostly noise from pictures and logos. Workshop 5
 # sent them to review; an upload has no reviewer, so they are not indexed.
 MIN_LINE_SCORE = 0.5
+# No "Global.max_side_len": RapidOCR's default limit reads the original scans
+# correctly, while the 4096 used in workshop 5 garbled whole lines at 200 DPI.
 ENGINE_PARAMETERS = {
     "Global.log_level": "error",
-    "Global.max_side_len": 4096,
     "EngineConfig.onnxruntime.use_cuda": False,
     "EngineConfig.onnxruntime.use_dml": False,
 }
 
 
+@dataclass(frozen=True)
+class OcrLine:
+    """One recognised line and its box (x0, y0, x1, y1) in image pixels."""
+
+    text: str
+    box: tuple[float, float, float, float]
+
+    @property
+    def top(self) -> float:
+        return self.box[1]
+
+    @property
+    def centre(self) -> tuple[float, float]:
+        x0, y0, x1, y1 = self.box
+        return (x0 + x1) / 2, (y0 + y1) / 2
+
+
 class OcrEngine(Protocol):
-    def recognize(self, png: bytes) -> list[str]:
+    def recognize(self, png: bytes) -> list[OcrLine]:
         """Return the recognised text lines of one image, in reading order."""
         ...
 
@@ -48,9 +67,13 @@ def _worker(connection, params) -> None:
             result = engine(png)
             texts = getattr(result, "txts", None) or ()
             scores = getattr(result, "scores", None) or ()
+            boxes = getattr(result, "boxes", None)
+            boxes = [] if boxes is None else boxes.tolist()
+            if len(boxes) != len(texts):  # Keep the text even without positions.
+                boxes = [[[0, n], [0, n], [0, n], [0, n]] for n in range(len(texts))]
             lines = [
-                str(text)
-                for text, score in zip(texts, scores)
+                (str(text), _bounds(quad))
+                for text, score, quad in zip(texts, scores, boxes)
                 if score >= MIN_LINE_SCORE
             ]
             connection.send({"ok": True, "lines": lines})
@@ -63,6 +86,12 @@ def _worker(connection, params) -> None:
         connection.close()
 
 
+def _bounds(quad: list[list[float]]) -> tuple[float, float, float, float]:
+    xs = [float(point[0]) for point in quad]
+    ys = [float(point[1]) for point in quad]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
 class RapidOcrEngine:
     """One reused worker; a timeout or an error terminates it before the retry."""
 
@@ -70,7 +99,7 @@ class RapidOcrEngine:
         self._process = None
         self._connection = None
 
-    def recognize(self, png: bytes) -> list[str]:
+    def recognize(self, png: bytes) -> list[OcrLine]:
         errors = []
         for _ in range(RETRIES + 1):
             try:
@@ -80,12 +109,12 @@ class RapidOcrEngine:
                 self.close()
         raise OcrError("; ".join(errors))
 
-    def _recognize_once(self, png: bytes) -> list[str]:
+    def _recognize_once(self, png: bytes) -> list[OcrLine]:
         if self._process is None:
             self._start()
         assert self._connection is not None
         self._connection.send(png)
-        return self._receive("OCR")["lines"]
+        return [OcrLine(text, box) for text, box in self._receive("OCR")["lines"]]
 
     def _start(self) -> None:
         context = multiprocessing.get_context("spawn")

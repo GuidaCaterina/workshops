@@ -76,8 +76,11 @@ The pipeline (`src/municipal_assistant/documents/`) adapts workshop 5 and 6:
   offline, 200 DPI), so scanned and mixed PDFs work without annotations.
   Small images such as logos are skipped, images already covered by native
   text (a scan with a text layer) are not sent to OCR, and OCR lines scoring
-  below 0.5 are dropped. Tables are rebuilt from native PDFs only: a table
-  inside a scanned image is indexed as OCR lines, row by row.
+  below 0.5 are dropped. Tables keep header and values: native tables with
+  PyMuPDF, ruled tables inside scans by detecting their grid lines with
+  OpenCV and placing each OCR line in its cell. A table that continues on
+  the next page without its header inherits it, when its column
+  boundaries match. Tables without ruling inside scans stay as OCR text.
 - **Chunks**: workshop 5 budgets (`cl100k_base`, 400/512 tokens, 50 overlap),
   prefixed by title and section. A chunk never crosses a section or a page,
   so it cites exactly one page (from 1).
@@ -99,6 +102,12 @@ processing or embeddings fail, 503 when embedding settings are missing.
 > vLLM will serve on release day, is enabled on the academy OpenRouter
 > workspace. When switching, use an empty `QDRANT_PATH` and upload the PDFs
 > again. Details in `plan/plan.md`, section "Modelli".
+
+To see how a PDF is read (text, tables, chunks) without embeddings or cost:
+
+```bash
+uv run python -m municipal_assistant.documents path/to/policy.pdf
+```
 
 For an empty-index test, point `DATA_DIR` and `QDRANT_PATH` to a new folder.
 The first run downloads the `cl100k_base` tokenizer file once.
