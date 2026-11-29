@@ -16,8 +16,9 @@ agent picks the call, the app's ``CaseService`` makes it, and the tool
 returns the record or a readable outcome that keeps "unknown reference"
 apart from "could not verify". As the workshop 7 ``get_case`` refused
 references Staff never supplied, ``get_case`` reads only a reference
-that Staff wrote in this chat or that ``list_cases`` returned in this turn,
-so the agent cannot guess one.
+that Staff wrote in this chat, so the agent cannot guess one or pick one
+from the list: when Staff give none, ``list_cases`` only helps the agent
+ask which Case they mean.
 
 The agent has no write tool, as the workshop 7 investigator was read-only.
 ``propose_repair_report`` and ``propose_follow_up`` only validate the
@@ -84,16 +85,13 @@ class TurnContext:
     cases: CaseService
     staff_text: str = ""  # Every Staff message of the chat, this one included.
     chunks: list[SearchHit] = field(default_factory=list)
-    listed: set[str] = field(default_factory=set)
     observations: dict[str, str] = field(default_factory=dict)  # By lookup key.
     prose_reply: str | None = None  # The agent's reply, before formatting.
     proposal: Proposal | None = None  # The latest valid Proposal of the turn.
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
 
     def supplied(self, case_reference: str) -> bool:
-        """Listed in this turn, or written whole by Staff somewhere in the chat."""
-        if case_reference in self.listed:
-            return True
+        """Written whole by Staff somewhere in the chat; being listed is not enough."""
         whole = rf"(?<![\w-]){re.escape(case_reference)}(?![\w-])"
         return bool(case_reference) and re.search(whole, self.staff_text) is not None
 
@@ -142,9 +140,9 @@ COULD_NOT_VERIFY = (
     "retry in this turn."
 )
 NOT_SUPPLIED = (
-    "This Case reference was neither written by Staff nor returned by "
-    "list_cases in this turn. Call list_cases, or ask Staff which Case they "
-    "mean; do not guess a reference."
+    "Staff have not written this Case reference in the chat, so it cannot be "
+    "read: ask Staff which Case they mean, optionally listing the references "
+    "and titles from list_cases. Do not guess or pick one."
 )
 
 
@@ -189,14 +187,11 @@ def _observation(lookup: CaseLookup, key: str) -> str:
 async def list_cases(ctx: RunContextWrapper[TurnContext]) -> str:
     """List the Cases in the Case service: Case reference, title and status.
 
-    Use it to discover the real Case references; never assume one.
+    Use it to show Staff the real Case references when asking which Case they
+    mean; never assume one.
     """
     turn = ctx.context
-    observation, lookup = await _lookup(
-        turn, "list_cases", turn.cases.list_cases, "cases"
-    )
-    if lookup is not None and lookup.outcome == "found":
-        turn.listed.update(case["case_reference"] for case in lookup.record)
+    observation, _ = await _lookup(turn, "list_cases", turn.cases.list_cases, "cases")
     return observation
 
 
@@ -206,7 +201,7 @@ async def get_case(ctx: RunContextWrapper[TurnContext], case_reference: str) -> 
     Follow-ups. A recorded inspection is not a completed repair.
 
     Args:
-        case_reference: A Case reference written by Staff or returned by list_cases.
+        case_reference: A Case reference that Staff wrote in the chat.
     """
     turn = ctx.context
     case_reference = case_reference.strip()
@@ -285,7 +280,7 @@ async def propose_follow_up(
     Resident.
 
     Args:
-        case_reference: A Case reference written by Staff or returned by list_cases.
+        case_reference: A Case reference that Staff wrote in the chat.
         note: The note for the repairs team, at most 1000 characters.
     """
     turn = ctx.context

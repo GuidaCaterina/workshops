@@ -177,7 +177,10 @@ def test_smoke_check_of_case_questions_against_the_dummy_case_service(
         for event in events
     ]
     assert "?" in vague
-    assert not any(call["name"] == "get_case" for call in lookups[0])
+    assert not any(  # The app refuses a reference Staff did not write.
+        call["name"] == "get_case" and call["outcome"] == "found"
+        for call in lookups[0]
+    )
     assert any(
         call.get("outcome") == "found" and call.get("case_reference") == "HOU-DUMMY-001"
         for call in lookups[1]

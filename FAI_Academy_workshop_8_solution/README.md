@@ -162,10 +162,12 @@ Its read-only tools (`src/municipal_assistant/agent.py`, adapted from the
 workshop 7 `municipal_tools.py`) are `list_cases` (`GET /cases`) and
 `get_case` (`GET /cases/{case_reference}`). The app makes the HTTP calls
 (`src/municipal_assistant/cases.py`, 5 s timeout); the model never sees
-the token. `get_case` reads only a reference that Staff wrote in the chat
-or that `list_cases` returned in the same turn, so the agent discovers
-references instead of guessing them, and asks which Case is meant when it
-cannot tell.
+the token. `get_case` reads only a reference that Staff wrote in the chat:
+being returned by `list_cases` is not enough. When Staff give no reference,
+the agent asks which Case they mean, optionally listing the references and
+titles from `list_cases`, and Staff reply with the reference. A title that
+seems to match is not used to pick a Case, so the agent never chooses one,
+nor reads them all.
 
 Each lookup has one of three outcomes: `found` (the record),
 `unknown_reference` (404: the service does not recognise the reference) or
@@ -221,7 +223,7 @@ against the contract limits (title 1-120, report 1-2000, note 1-1000
 characters, surrounding spaces removed) and leave a **Proposal**
 (`src/municipal_assistant/proposals.py`). An invalid field goes back to the
 agent, which asks for a correction; a Follow-up needs a Case reference that
-Staff wrote or that `list_cases` returned. The app keeps the Proposal in the
+Staff wrote in the chat. The app keeps the Proposal in the
 chat session and writes the reply itself, with the exact fields:
 
 ```text

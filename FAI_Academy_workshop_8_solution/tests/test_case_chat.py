@@ -83,7 +83,7 @@ def test_agent_discovers_references_and_reads_the_case_record(case_client, tmp_p
 
 
 @pytest.mark.parametrize("guess", [INSPECTED, "HOU-DUMMY", ""])
-def test_a_reference_neither_given_nor_listed_is_not_looked_up(
+def test_a_reference_staff_did_not_write_is_not_looked_up(
     case_client, tmp_path, guess
 ):
     model = ScriptedModel(
@@ -104,12 +104,45 @@ def test_a_reference_neither_given_nor_listed_is_not_looked_up(
 
     [refused] = outputs(model)
     assert refused["outcome"] == "not_supplied"
-    assert "do not guess" in refused["message"]
+    assert "Do not guess" in refused["message"]
     assert "Case reference" in body["reply"]
     [event] = read_events(tmp_path)
     [call] = event["tool_calls"]
     assert call["outcome"] == "not_supplied"
     assert "request" not in call
+
+
+def test_a_listed_reference_staff_did_not_write_is_not_looked_up(
+    case_client, tmp_path
+):
+    question = (
+        "Which Case do you mean: HOU-DUMMY-001 (Cold living-room radiator) or "
+        "HOU-DUMMY-002 (Leaking kitchen tap)?"
+    )
+    model = ScriptedModel(
+        Call("list_cases"),
+        Call("get_case", case_reference=INSPECTED),
+        Call("get_case", case_reference="HOU-DUMMY-002"),
+        Reply(question),
+        Answer({"outcome": "needs_clarification", "message": question}),
+    )
+
+    with case_client(model) as client:
+        reply = client.post(
+            "/chat", json={"message": "Is the Resident's repair finished?"}
+        ).json()["reply"]
+
+    listed, *refused = outputs(model)
+    assert listed["outcome"] == "found"
+    assert [r["outcome"] for r in refused] == ["not_supplied", "not_supplied"]
+    assert "ask Staff which Case" in refused[0]["message"]
+    assert reply == question
+    [event] = read_events(tmp_path)
+    assert [call.get("request") for call in event["tool_calls"]] == [
+        "GET /cases",
+        None,
+        None,
+    ]
 
 
 def test_a_reference_from_an_earlier_message_of_the_chat_can_be_read(case_client):
