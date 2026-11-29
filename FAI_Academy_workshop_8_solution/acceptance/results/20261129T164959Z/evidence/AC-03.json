@@ -1,0 +1,129 @@
+{
+  "scenario_id": "AC-03",
+  "title": "Scanned PDF made searchable by OCR and cited",
+  "expected_behaviour": "OCR makes the scanned PDF searchable. The reply gives the out-of-hours emergency number +000 55 00 99 (from 5 pm to 8 am on weekdays, 24 hours at weekends and on public holidays) and cites page 1 of the scanned document.",
+  "turns": [
+    {
+      "message": "Which phone number should a Resident call for an out-of-hours emergency repair to public housing?",
+      "reply": "I cannot verify the answer in the available policy documents.",
+      "citations": [],
+      "chunks": [
+        {
+          "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+          "pages": [
+            5
+          ],
+          "text": "Public housing repairs ­ responsibilities\nRequest a non-emergency housing repair\n\nRequest a non-emergency housing repair\n\nWas this page helpful?\n\nYes\nYes, but\nNo"
+        },
+        {
+          "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+          "pages": [
+            1
+          ],
+          "text": "Public housing repairs ­ responsibilities\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services"
+        },
+        {
+          "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+          "pages": [
+            5
+          ],
+          "text": "Public housing repairs ­ responsibilities\nTenant's responsibility\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services\n\nPaths - rear access paths installed by tenants\nChanges to type or location of meters or meter boxes. Please contact your\nsupplier"
+        },
+        {
+          "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+          "pages": [
+            4
+          ],
+          "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services"
+        },
+        {
+          "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+          "pages": [
+            4
+          ],
+          "text": "Public housing repairs ­ responsibilities\nTenant's responsibility\n\nKeys lost or broken. The Directorate can arrange to get you into your home if you are\n\nlocked out, but there is a charge for this service.\nLocks damaged by you or your visitors"
+        }
+      ],
+      "case_records_read": [],
+      "proposal": null
+    }
+  ],
+  "uploads": [
+    {
+      "filename": "Contact us by phone - Latentia - scanned.pdf",
+      "document_id": "11bf965401b8427a9d64da332950067f",
+      "status": "ready",
+      "pages": 2
+    }
+  ],
+  "case_service_observed": {},
+  "event_log_entries": [
+    {
+      "timestamp": "2026-11-29T16:49:27.763854+00:00",
+      "event": "chat_turn",
+      "session_id": "HK4aRTcBbtctpu2glDvLuSJW6iv-I9lz",
+      "turn": 1,
+      "message": "Which phone number should a Resident call for an out-of-hours emergency repair to public housing?",
+      "reply": "I cannot verify the answer in the available policy documents.",
+      "tool_calls": [
+        {
+          "name": "search_policies",
+          "query": "out-of-hours emergency repair phone number public housing",
+          "chunks": [
+            {
+              "citation": 1,
+              "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+              "pages": [
+                5
+              ],
+              "section": "Request a non-emergency housing repair",
+              "text": "Public housing repairs ­ responsibilities\nRequest a non-emergency housing repair\n\nRequest a non-emergency housing repair\n\nWas this page helpful?\n\nYes\nYes, but\nNo"
+            },
+            {
+              "citation": 2,
+              "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+              "pages": [
+                1
+              ],
+              "section": "",
+              "text": "Public housing repairs ­ responsibilities\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services"
+            },
+            {
+              "citation": 3,
+              "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+              "pages": [
+                5
+              ],
+              "section": "Tenant's responsibility",
+              "text": "Public housing repairs ­ responsibilities\nTenant's responsibility\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services\n\nPaths - rear access paths installed by tenants\nChanges to type or location of meters or meter boxes. Please contact your\nsupplier"
+            },
+            {
+              "citation": 4,
+              "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+              "pages": [
+                4
+              ],
+              "section": "Directorate's responsibility",
+              "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services"
+            },
+            {
+              "citation": 5,
+              "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+              "pages": [
+                4
+              ],
+              "section": "Tenant's responsibility",
+              "text": "Public housing repairs ­ responsibilities\nTenant's responsibility\n\nKeys lost or broken. The Directorate can arrange to get you into your home if you are\n\nlocked out, but there is a charge for this service.\nLocks damaged by you or your visitors"
+            }
+          ]
+        }
+      ],
+      "prose_reply": "I cannot verify the answer in the available policy documents.",
+      "proposal": null,
+      "model_calls": 2,
+      "citations": [],
+      "errors": [],
+      "duration_ms": 2366
+    }
+  ]
+}

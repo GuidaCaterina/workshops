@@ -1,0 +1,27 @@
+{
+  "environment": "development",
+  "app_url": "http://127.0.0.1:8010",
+  "case_service_url": "http://127.0.0.1:8011",
+  "generation_model": "qwen/qwen3.6-35b-a3b",
+  "generation_endpoint": "https://openrouter.ai/api/v1",
+  "embedding_model": "openai/text-embedding-3-small",
+  "embedding_endpoint": "https://openrouter.ai/api/v1",
+  "generation_provider": "openrouter.ai",
+  "embedding_provider": "openrouter.ai",
+  "judge_model": "google/gemma-4-26b-a4b-it",
+  "judge_endpoint": "https://openrouter.ai/api/v1",
+  "judge_provider": "openrouter.ai",
+  "data_dir": "/tmp/claude-1000/-home-utente-projects-ws8-wsl/0f88fe62-61f5-4193-8c33-9d889d4fd099/scratchpad/baseline/data",
+  "outage_control": "dummy",
+  "suite_version": "1",
+  "scenario_versions": {
+    "AC-01": 1,
+    "AC-02": 1,
+    "AC-03": 1,
+    "AC-04": 1,
+    "AC-05": 1,
+    "AC-06": 1,
+    "AC-07": 1
+  },
+  "started": "2026-11-29T16:47:19Z"
+}

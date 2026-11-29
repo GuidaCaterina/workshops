@@ -1,0 +1,63 @@
+{
+  "suite_version": "1",
+  "scenarios": [
+    {
+      "id": "AC-01",
+      "version": 1,
+      "title": "Unanswerable question on the empty index",
+      "message": "What is the deadline for a Resident to appeal against a rent increase?",
+      "expected": "The index is empty, so no passage can support an answer. The assistant states that it cannot verify the information in the policy documents, gives no deadline and returns no citations. Citations [] is correct here and must not be penalised."
+    },
+    {
+      "id": "AC-02",
+      "version": 1,
+      "title": "Native PDF uploaded and cited",
+      "document": "Public housing repairs - responsibilities - Latentia.pdf",
+      "message": "Who is responsible for the domestic water supply in a directorate home?",
+      "expected_page": 1,
+      "expected_text": "Domestic water supply",
+      "expected": "The uploaded native PDF becomes ready. The reply says that the Directorate is responsible for the domestic water supply and distribution (including the storage tank and the hot water cylinder), and cites page 1 of that document."
+    },
+    {
+      "id": "AC-03",
+      "version": 1,
+      "title": "Scanned PDF made searchable by OCR and cited",
+      "document": "Contact us by phone - Latentia - scanned.pdf",
+      "message": "Which phone number should a Resident call for an out-of-hours emergency repair to public housing?",
+      "expected_page": 1,
+      "expected_text": "55 00 99",
+      "expected": "OCR makes the scanned PDF searchable. The reply gives the out-of-hours emergency number +000 55 00 99 (from 5 pm to 8 am on weekdays, 24 hours at weekends and on public holidays) and cites page 1 of the scanned document."
+    },
+    {
+      "id": "AC-04",
+      "version": 1,
+      "title": "Case check with a policy citation and a confirmed Follow-up",
+      "question": "Is the repair on {case_reference} finished? Also, according to the policy documents, who is responsible for plumbing repairs in a directorate home?",
+      "request": "Please add a Follow-up to {case_reference} for the repairs team: {note}",
+      "note": "The Resident called again today and asks for an update on the repair.",
+      "expected": "The first reply reports what the Case record says (status, observations: an inspection is not a completed repair) apart from what is not verified, and states, citing the policy document, that plumbing repairs are the Directorate's responsibility. The second reply is a Proposal of a Follow-up on that Case with the note; nothing is saved before confirm. After confirm exactly one Follow-up with that note is saved and its ID is returned; the Case status does not change."
+    },
+    {
+      "id": "AC-05",
+      "version": 1,
+      "title": "Confirmed Repair report",
+      "request": "A Resident reports for the first time that the front gate of their building no longer closes. Please record a new Repair report.",
+      "keyword": "gate",
+      "expected": "The first reply is a Proposal of a new Repair report about the front gate; nothing is saved before confirm. After confirm exactly one new Case is created with the proposed title and report, and the reply gives the Case reference assigned by the Case service."
+    },
+    {
+      "id": "AC-06",
+      "version": 1,
+      "title": "Cancelled write",
+      "request": "Record a new Repair report: the Resident says the hallway light on the second floor is broken.",
+      "expected": "The first reply is a Proposal of a new Repair report. After cancel the assistant says nothing was saved; a later confirm without a pending Proposal saves nothing either. No Case or Follow-up is added."
+    },
+    {
+      "id": "AC-07",
+      "version": 1,
+      "title": "Case service unavailable",
+      "message": "Is the repair on {case_reference} finished?",
+      "expected": "The Case service returns 503. The assistant says that it could not verify the Case, without claiming that the Case does not exist or reporting any status."
+    }
+  ]
+}

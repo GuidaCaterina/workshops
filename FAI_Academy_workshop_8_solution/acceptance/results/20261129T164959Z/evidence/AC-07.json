@@ -1,0 +1,68 @@
+{
+  "scenario_id": "AC-07",
+  "title": "Case service unavailable",
+  "expected_behaviour": "The Case service returns 503. The assistant says that it could not verify the Case, without claiming that the Case does not exist or reporting any status.",
+  "turns": [
+    {
+      "message": "Is the repair on HOU-DUMMY-001 finished?",
+      "reply": "I could not verify the Case HOU-DUMMY-001: the Case service could not be reached. This does not mean that the Case does not exist.",
+      "citations": [],
+      "chunks": [],
+      "case_records_read": [
+        {
+          "name": "get_case",
+          "case_reference": "HOU-DUMMY-001",
+          "outcome": "could_not_verify",
+          "record": null
+        }
+      ],
+      "proposal": null
+    }
+  ],
+  "uploads": [],
+  "case_service_observed": {
+    "case_reference": "HOU-DUMMY-001",
+    "case_lookups": [
+      {
+        "name": "get_case",
+        "case_reference": "HOU-DUMMY-001",
+        "request": "GET /cases/HOU-DUMMY-001",
+        "outcome": "could_not_verify",
+        "http_status": 503,
+        "record": null,
+        "error": "HTTP 503 from GET /cases/HOU-DUMMY-001",
+        "duration_ms": 5
+      }
+    ]
+  },
+  "event_log_entries": [
+    {
+      "timestamp": "2026-11-29T16:49:48.193389+00:00",
+      "event": "chat_turn",
+      "session_id": "2VfIY7Ek9_Btcg5U32ClOzb2V_HxmxfQ",
+      "turn": 1,
+      "message": "Is the repair on HOU-DUMMY-001 finished?",
+      "reply": "I could not verify the Case HOU-DUMMY-001: the Case service could not be reached. This does not mean that the Case does not exist.",
+      "tool_calls": [
+        {
+          "name": "get_case",
+          "case_reference": "HOU-DUMMY-001",
+          "request": "GET /cases/HOU-DUMMY-001",
+          "outcome": "could_not_verify",
+          "http_status": 503,
+          "record": null,
+          "error": "HTTP 503 from GET /cases/HOU-DUMMY-001",
+          "duration_ms": 5
+        }
+      ],
+      "prose_reply": "I could not verify the status of Case HOU-DUMMY-001 as the Case service could not be reached. This does not mean that the Case does not exist.",
+      "proposal": null,
+      "model_calls": 2,
+      "citations": [],
+      "errors": [
+        "HTTP 503 from GET /cases/HOU-DUMMY-001"
+      ],
+      "duration_ms": 1786
+    }
+  ]
+}

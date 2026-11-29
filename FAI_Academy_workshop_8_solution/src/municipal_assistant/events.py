@@ -5,7 +5,8 @@ number, the tools called with the chunks they returned (text, document and
 pages), the Case service calls with their request line, HTTP status,
 outcome and the record read, the agent's reply in prose before the app's
 checks, the Proposal prepared or acted on, the writes after ``confirm`` and
-the reads around them, the validated citations, errors and timing.
+the reads around them, the validated citations, the number of model calls,
+errors and timing.
 The Phase 6 test runner finds the chunks behind each reply here. Settings
 and request headers are never written, so no token or key reaches the log.
 """

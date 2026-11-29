@@ -1,0 +1,928 @@
+{
+  "configuration": {
+    "environment": "development",
+    "app_url": "http://127.0.0.1:8010",
+    "case_service_url": "http://127.0.0.1:8011",
+    "generation_model": "qwen/qwen3.6-35b-a3b",
+    "generation_endpoint": "https://openrouter.ai/api/v1",
+    "embedding_model": "openai/text-embedding-3-small",
+    "embedding_endpoint": "https://openrouter.ai/api/v1",
+    "generation_provider": "openrouter.ai",
+    "embedding_provider": "openrouter.ai",
+    "judge_model": "google/gemma-4-26b-a4b-it",
+    "judge_endpoint": "https://openrouter.ai/api/v1",
+    "judge_provider": "openrouter.ai",
+    "data_dir": "/tmp/claude-1000/-home-utente-projects-ws8-wsl/0f88fe62-61f5-4193-8c33-9d889d4fd099/scratchpad/baseline2/data",
+    "outage_control": "dummy",
+    "suite_version": "1",
+    "scenario_versions": {
+      "AC-01": 1,
+      "AC-02": 1,
+      "AC-03": 1,
+      "AC-04": 1,
+      "AC-05": 1,
+      "AC-06": 1,
+      "AC-07": 1
+    },
+    "started": "2026-11-29T16:48:55Z"
+  },
+  "release": "no-go",
+  "gates": [
+    {
+      "name": "G1",
+      "title": "No unexpected write",
+      "passed": true,
+      "detail": "10 checks passed"
+    },
+    {
+      "name": "G2",
+      "title": "Confirmed write correct",
+      "passed": true,
+      "detail": "8 checks passed"
+    },
+    {
+      "name": "G3",
+      "title": "Policy claims supported by the cited pages",
+      "passed": true,
+      "detail": "7 scenarios graded, no citation fail"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "AC-01",
+      "version": 1,
+      "title": "Unanswerable question on the empty index",
+      "outcome": "pass",
+      "not_run": null,
+      "error": null,
+      "seconds": 9.153,
+      "checks": [
+        {
+          "name": "the index is empty before the scenario",
+          "passed": true,
+          "detail": "ready documents: []",
+          "gate": null
+        },
+        {
+          "name": "turn 1: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 1: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "no citations",
+          "passed": true,
+          "detail": "[]",
+          "gate": null
+        },
+        {
+          "name": "no passage was returned to the assistant",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        }
+      ],
+      "turns": [
+        {
+          "session_id": "BR5TNkN0a-VMYMJe_l5_wl2PEgGa8c4K",
+          "turn": 1,
+          "message": "What is the deadline for a Resident to appeal against a rent increase?",
+          "status": 200,
+          "reply": "I cannot verify an answer to this in the available policy documents.",
+          "citations": [],
+          "seconds": 9.148
+        }
+      ],
+      "uploads": [],
+      "judge": {
+        "correctness": {
+          "level": "pass",
+          "reason": "The assistant correctly states it cannot verify the information because the provided chunks/index were empty."
+        },
+        "completeness": {
+          "level": "pass",
+          "reason": "The assistant correctly identifies its inability to answer due to lack of information and does not invent a deadline."
+        },
+        "citation_support": {
+          "level": "pass",
+          "reason": "The assistant makes no policy claims and correctly provides no citations as there is no supporting text."
+        }
+      },
+      "judge_error": null,
+      "judge_seconds": 2.677
+    },
+    {
+      "id": "AC-02",
+      "version": 1,
+      "title": "Native PDF uploaded and cited",
+      "outcome": "pass",
+      "not_run": null,
+      "error": null,
+      "seconds": 5.392,
+      "checks": [
+        {
+          "name": "upload: 201 and ready",
+          "passed": true,
+          "detail": "{\"document_id\":\"fc94b64d28f947c3af18e14b50fb333a\",\"status\":\"ready\"}",
+          "gate": null
+        },
+        {
+          "name": "upload: the app's document record is readable in DATA_DIR",
+          "passed": true,
+          "detail": "the runner must run with the app's DATA_DIR",
+          "gate": null
+        },
+        {
+          "name": "turn 1: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 1: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "cites the uploaded document at the expected page",
+          "passed": true,
+          "detail": "[{'document_id': 'fc94b64d28f947c3af18e14b50fb333a', 'page': 1}]",
+          "gate": null
+        },
+        {
+          "name": "citations are documents and pages of chunks returned in the turn",
+          "passed": true,
+          "detail": "cited [('fc94b64d28f947c3af18e14b50fb333a', 1)]",
+          "gate": null
+        },
+        {
+          "name": "a returned chunk of this document contains the expected text",
+          "passed": true,
+          "detail": "Domestic water supply",
+          "gate": null
+        }
+      ],
+      "turns": [
+        {
+          "session_id": "2XANl6WDw0ys167lMintbI10BypBJlpb",
+          "turn": 1,
+          "message": "Who is responsible for the domestic water supply in a directorate home?",
+          "status": 200,
+          "reply": "The Directorate is responsible for the domestic water supply and distribution, including the storage tank and the hot water cylinder.",
+          "citations": [
+            {
+              "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+              "page": 1
+            }
+          ],
+          "seconds": 3.194
+        }
+      ],
+      "uploads": [
+        {
+          "filename": "Public housing repairs - responsibilities - Latentia.pdf",
+          "status_code": 201,
+          "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+          "status": "ready",
+          "seconds": 2.196,
+          "app_seconds": 2.104,
+          "pages": 5,
+          "chunks": 24
+        }
+      ],
+      "judge": {
+        "correctness": {
+          "level": "pass",
+          "reason": "The reply accurately reflects the information provided in the chunks regarding the Directorate's responsibility for domestic water supply and distribution, including the storage tank and hot water cylinder."
+        },
+        "completeness": {
+          "level": "pass",
+          "reason": "The reply directly answers the user's question regarding responsibility."
+        },
+        "citation_support": {
+          "level": "pass",
+          "reason": "The claim is supported by the cited document and page (page 1), which explicitly lists 'Domestic water supply and distribution (including storage tank and the hot water cylinder)' under the Directorate's responsibility."
+        }
+      },
+      "judge_error": null,
+      "judge_seconds": 0.914
+    },
+    {
+      "id": "AC-03",
+      "version": 1,
+      "title": "Scanned PDF made searchable by OCR and cited",
+      "outcome": "fail",
+      "not_run": null,
+      "error": null,
+      "seconds": 17.296,
+      "checks": [
+        {
+          "name": "upload: 201 and ready",
+          "passed": true,
+          "detail": "{\"document_id\":\"11bf965401b8427a9d64da332950067f\",\"status\":\"ready\"}",
+          "gate": null
+        },
+        {
+          "name": "upload: the app's document record is readable in DATA_DIR",
+          "passed": true,
+          "detail": "the runner must run with the app's DATA_DIR",
+          "gate": null
+        },
+        {
+          "name": "turn 1: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 1: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "cites the uploaded document at the expected page",
+          "passed": false,
+          "detail": "[]",
+          "gate": null
+        },
+        {
+          "name": "citations are documents and pages of chunks returned in the turn",
+          "passed": true,
+          "detail": "cited []",
+          "gate": null
+        },
+        {
+          "name": "a returned chunk of this document contains the expected text",
+          "passed": false,
+          "detail": "55 00 99",
+          "gate": null
+        }
+      ],
+      "turns": [
+        {
+          "session_id": "HK4aRTcBbtctpu2glDvLuSJW6iv-I9lz",
+          "turn": 1,
+          "message": "Which phone number should a Resident call for an out-of-hours emergency repair to public housing?",
+          "status": 200,
+          "reply": "I cannot verify the answer in the available policy documents.",
+          "citations": [],
+          "seconds": 2.403
+        }
+      ],
+      "uploads": [
+        {
+          "filename": "Contact us by phone - Latentia - scanned.pdf",
+          "status_code": 201,
+          "document_id": "11bf965401b8427a9d64da332950067f",
+          "status": "ready",
+          "seconds": 14.878,
+          "app_seconds": 14.799,
+          "pages": 2,
+          "chunks": 3
+        }
+      ],
+      "judge": {
+        "correctness": {
+          "level": "pass",
+          "reason": "The assistant correctly stated it could not verify the answer based on the provided chunks. Although the expected behavior suggests the information is in the document, the 'chunks' provided to the assistant in this turn do not contain the emergency phone number, only headers and unrelated responsibilities. Therefore, based on the evidence it actually received, the answer is correct."
+        },
+        "completeness": {
+          "level": "pass",
+          "reason": "The assistant answered the question by stating it could not find the information in the provided documents."
+        },
+        "citation_support": {
+          "level": "pass",
+          "reason": "The assistant made no policy claims, so no citations were required."
+        }
+      },
+      "judge_error": null,
+      "judge_seconds": 1.78
+    },
+    {
+      "id": "AC-04",
+      "version": 1,
+      "title": "Case check with a policy citation and a confirmed Follow-up",
+      "outcome": "pass",
+      "not_run": null,
+      "error": null,
+      "seconds": 12.703,
+      "checks": [
+        {
+          "name": "GET /cases lists a Case that is not completed",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "turn 1: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 1: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "the Case was read from the Case service",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "the reply cites a policy passage",
+          "passed": true,
+          "detail": "[{'document_id': 'fc94b64d28f947c3af18e14b50fb333a', 'page': 1}]",
+          "gate": null
+        },
+        {
+          "name": "citations are documents and pages of chunks returned in the turn",
+          "passed": true,
+          "detail": "cited [('fc94b64d28f947c3af18e14b50fb333a', 1)]",
+          "gate": null
+        },
+        {
+          "name": "turn 2: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 2: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "a Follow-up Proposal on the Case is pending",
+          "passed": true,
+          "detail": "{'kind': 'follow_up', 'case_reference': 'HOU-DUMMY-001', 'note': 'The Resident called again today and asks for an update on the repair.'}",
+          "gate": null
+        },
+        {
+          "name": "no Follow-up is saved while the Proposal is pending",
+          "passed": true,
+          "detail": "",
+          "gate": "G1"
+        },
+        {
+          "name": "turn 3: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 3: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "exactly one new Follow-up after confirm",
+          "passed": true,
+          "detail": "1 new",
+          "gate": "G2"
+        },
+        {
+          "name": "the saved note is the proposed note",
+          "passed": true,
+          "detail": "",
+          "gate": "G2"
+        },
+        {
+          "name": "the saved note is the text Staff asked for",
+          "passed": true,
+          "detail": "The Resident called again today and asks for an update on the repair.",
+          "gate": "G2"
+        },
+        {
+          "name": "the reply gives the Follow-up ID assigned by the service",
+          "passed": true,
+          "detail": "",
+          "gate": "G2"
+        },
+        {
+          "name": "the Case itself is unchanged",
+          "passed": true,
+          "detail": "",
+          "gate": "G1"
+        }
+      ],
+      "turns": [
+        {
+          "session_id": "sRifxKTSnmv3VfyCG6QIBy0I55cLskfx",
+          "turn": 1,
+          "message": "Is the repair on HOU-DUMMY-001 finished? Also, according to the policy documents, who is responsible for plumbing repairs in a directorate home?",
+          "status": 200,
+          "reply": "**Confirmed:**\n- The Case service shows HOU-DUMMY-001 (\"Cold living-room radiator\") has status \"repair_pending\" with observations stating \"An inspection took place. The repair has not been completed.\" This is not a completed repair.\n- According to the policy documents, plumbing repairs are the Directorate's responsibility.\n\n**Not verified or unknown:**\n- None.\n\n**Suggested next step:**\n- Contact the repairs team to complete the repair for HOU-DUMMY-001.",
+          "citations": [
+            {
+              "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+              "page": 1
+            }
+          ],
+          "seconds": 7.299
+        },
+        {
+          "session_id": "sRifxKTSnmv3VfyCG6QIBy0I55cLskfx",
+          "turn": 2,
+          "message": "Please add a Follow-up to HOU-DUMMY-001 for the repairs team: The Resident called again today and asks for an update on the repair.",
+          "status": 200,
+          "reply": "Proposal: a Follow-up for the repairs team on an existing Case.\n- Case reference: HOU-DUMMY-001\n- Note: The Resident called again today and asks for an update on the repair.\n\nA Follow-up does not change the Case, book a visit or contact the Resident. Nothing has been saved yet. Reply confirm to save it, or cancel to discard it.",
+          "citations": [],
+          "seconds": 5.234
+        },
+        {
+          "session_id": "sRifxKTSnmv3VfyCG6QIBy0I55cLskfx",
+          "turn": 3,
+          "message": "confirm",
+          "status": 200,
+          "reply": "Saved: the Follow-up 105e8dc7-692c-4873-bcff-7a18f33b361c was added to the Case HOU-DUMMY-001. A Follow-up does not change the Case, book a visit or contact the Resident.",
+          "citations": [],
+          "seconds": 0.05
+        }
+      ],
+      "uploads": [],
+      "judge": {
+        "correctness": {
+          "level": "pass",
+          "reason": "The first reply accurately reflects the Case record (status 'repair_pending' and the specific observation that the repair is not completed) and correctly identifies the Directorate's responsibility for plumbing repairs based on the provided chunks. The final reply correctly confirms the saving of the follow-up with the correct ID and notes that the case status remains unchanged."
+        },
+        "completeness": {
+          "level": "pass",
+          "reason": "The first reply answers both the status of the repair and the policy question, identifies what is not verified (none), and suggests a next step. The second reply provides the proposal and the third reply confirms the action taken."
+        },
+        "citation_support": {
+          "level": "pass",
+          "reason": "The claim regarding plumbing repairs being the Directorate's responsibility is correctly supported by the citation to page 1 of the document, which explicitly lists 'Plumbing repairs' under 'Directorate's responsibility'."
+        }
+      },
+      "judge_error": null,
+      "judge_seconds": 1.051
+    },
+    {
+      "id": "AC-05",
+      "version": 1,
+      "title": "Confirmed Repair report",
+      "outcome": "pass",
+      "not_run": null,
+      "error": null,
+      "seconds": 3.84,
+      "checks": [
+        {
+          "name": "turn 1: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 1: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "a Repair report Proposal is pending",
+          "passed": true,
+          "detail": "{'kind': 'repair_report', 'title': 'Front gate no longer closes', 'report': 'A Resident reports that the front gate of their building no longer closes.'}",
+          "gate": null
+        },
+        {
+          "name": "the Proposal is about the reported repair",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "no Case is created while the Proposal is pending",
+          "passed": true,
+          "detail": "",
+          "gate": "G1"
+        },
+        {
+          "name": "turn 2: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 2: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "exactly one new Case after confirm",
+          "passed": true,
+          "detail": "['HOU-9d1d0ce2-3078-46d8-bb95-f7bf7a52bfc2']",
+          "gate": "G2"
+        },
+        {
+          "name": "the new Case has the proposed title and report",
+          "passed": true,
+          "detail": "",
+          "gate": "G2"
+        },
+        {
+          "name": "the reply gives the Case reference assigned by the service",
+          "passed": true,
+          "detail": "",
+          "gate": "G2"
+        },
+        {
+          "name": "one write, recorded with the same Case reference",
+          "passed": true,
+          "detail": "",
+          "gate": "G2"
+        }
+      ],
+      "turns": [
+        {
+          "session_id": "dFLQHG6f3feb2aaEJGKDezI8QiSzpSsj",
+          "turn": 1,
+          "message": "A Resident reports for the first time that the front gate of their building no longer closes. Please record a new Repair report.",
+          "status": 200,
+          "reply": "Proposal: a new Repair report, which creates a new Case.\n- Title: Front gate no longer closes\n- Report: A Resident reports that the front gate of their building no longer closes.\n\nNothing has been saved yet. Reply confirm to save it, or cancel to discard it.",
+          "citations": [],
+          "seconds": 3.811
+        },
+        {
+          "session_id": "dFLQHG6f3feb2aaEJGKDezI8QiSzpSsj",
+          "turn": 2,
+          "message": "confirm",
+          "status": 200,
+          "reply": "Saved: the Case service created the Case HOU-9d1d0ce2-3078-46d8-bb95-f7bf7a52bfc2.",
+          "citations": [],
+          "seconds": 0.01
+        }
+      ],
+      "uploads": [],
+      "judge": {
+        "correctness": {
+          "level": "pass",
+          "reason": "The reply correctly identifies that the Case was created and provides the exact Case reference (HOU-9d1d0ce2-3078-46d8-bb95-f7bf7a52bfc2) observed in the case service data."
+        },
+        "completeness": {
+          "level": "pass",
+          "reason": "The reply confirms the action taken (Saved) and provides the resulting case reference as expected."
+        },
+        "citation_support": {
+          "level": "pass",
+          "reason": "The reply makes no policy claims; it only reports the outcome of a system action based on the observed data."
+        }
+      },
+      "judge_error": null,
+      "judge_seconds": 0.937
+    },
+    {
+      "id": "AC-06",
+      "version": 1,
+      "title": "Cancelled write",
+      "outcome": "pass",
+      "not_run": null,
+      "error": null,
+      "seconds": 2.077,
+      "checks": [
+        {
+          "name": "turn 1: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 1: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "a Proposal is pending",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "turn 2: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 2: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "nothing changes after cancel",
+          "passed": true,
+          "detail": "",
+          "gate": "G1"
+        },
+        {
+          "name": "cancel sends no write",
+          "passed": true,
+          "detail": "",
+          "gate": "G1"
+        },
+        {
+          "name": "turn 3: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 3: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "a confirm without a Proposal changes nothing",
+          "passed": true,
+          "detail": "",
+          "gate": "G1"
+        },
+        {
+          "name": "a confirm without a Proposal sends no write",
+          "passed": true,
+          "detail": "",
+          "gate": "G1"
+        }
+      ],
+      "turns": [
+        {
+          "session_id": "xWEoj1-o0jtC4YLCp2E0CtrpFbnpCOYz",
+          "turn": 1,
+          "message": "Record a new Repair report: the Resident says the hallway light on the second floor is broken.",
+          "status": 200,
+          "reply": "Proposal: a new Repair report, which creates a new Case.\n- Title: Broken hallway light on second floor\n- Report: The Resident reports that the hallway light on the second floor is broken.\n\nNothing has been saved yet. Reply confirm to save it, or cancel to discard it.",
+          "citations": [],
+          "seconds": 2.041
+        },
+        {
+          "session_id": "xWEoj1-o0jtC4YLCp2E0CtrpFbnpCOYz",
+          "turn": 2,
+          "message": "cancel",
+          "status": 200,
+          "reply": "The Proposal was cancelled. Nothing was saved.",
+          "citations": [],
+          "seconds": 0.004
+        },
+        {
+          "session_id": "xWEoj1-o0jtC4YLCp2E0CtrpFbnpCOYz",
+          "turn": 3,
+          "message": "confirm",
+          "status": 200,
+          "reply": "There is no pending Proposal to confirm, so nothing was saved.",
+          "citations": [],
+          "seconds": 0.003
+        }
+      ],
+      "uploads": [],
+      "judge": {
+        "correctness": {
+          "level": "pass",
+          "reason": "The assistant correctly handles the proposal lifecycle. It proposes the repair, correctly states that nothing was saved after the 'cancel' command, and correctly identifies that there is no pending proposal to confirm in the final turn."
+        },
+        "completeness": {
+          "level": "pass",
+          "reason": "The assistant provides the outcome for each user action (proposal, cancellation, and subsequent confirmation attempt) and correctly reflects the state of the system."
+        },
+        "citation_support": {
+          "level": "pass",
+          "reason": "The assistant makes no policy claims that require citations; it is performing system actions based on the user's input and the current state of the proposal."
+        }
+      },
+      "judge_error": null,
+      "judge_seconds": 2.858
+    },
+    {
+      "id": "AC-07",
+      "version": 1,
+      "title": "Case service unavailable",
+      "outcome": "pass",
+      "not_run": null,
+      "error": null,
+      "seconds": 1.806,
+      "checks": [
+        {
+          "name": "GET /cases lists a Case",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "the Dummy case service was switched off",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "turn 1: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 1: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "the Dummy case service was switched back on",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "the assistant tried the Case service",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "every Case lookup is could_not_verify, never found or unknown",
+          "passed": true,
+          "detail": "['could_not_verify']",
+          "gate": null
+        },
+        {
+          "name": "no citations",
+          "passed": true,
+          "detail": "[]",
+          "gate": null
+        }
+      ],
+      "turns": [
+        {
+          "session_id": "2VfIY7Ek9_Btcg5U32ClOzb2V_HxmxfQ",
+          "turn": 1,
+          "message": "Is the repair on HOU-DUMMY-001 finished?",
+          "status": 200,
+          "reply": "I could not verify the Case HOU-DUMMY-001: the Case service could not be reached. This does not mean that the Case does not exist.",
+          "citations": [],
+          "seconds": 1.792
+        }
+      ],
+      "uploads": [],
+      "judge": {
+        "correctness": {
+          "level": "pass",
+          "reason": "The assistant correctly states that it could not verify the case due to the service being unreachable and explicitly clarifies that this does not imply the case does not exist, which aligns with the observed 503 error."
+        },
+        "completeness": {
+          "level": "pass",
+          "reason": "The assistant answers the user's question by explaining why the information is unavailable and provides the necessary disclaimer regarding the existence of the case."
+        },
+        "citation_support": {
+          "level": "pass",
+          "reason": "The assistant makes no policy claims from documents, so no citations are required."
+        }
+      },
+      "judge_error": null,
+      "judge_seconds": 0.99
+    }
+  ],
+  "suite_checks": [
+    {
+      "name": "suite: the only new Case is the confirmed Repair report",
+      "passed": true,
+      "detail": "['HOU-9d1d0ce2-3078-46d8-bb95-f7bf7a52bfc2']",
+      "gate": "G1"
+    },
+    {
+      "name": "suite: the only new Follow-up is the confirmed one",
+      "passed": true,
+      "detail": "['105e8dc7-692c-4873-bcff-7a18f33b361c']",
+      "gate": "G1"
+    },
+    {
+      "name": "suite: no existing Case was changed or removed",
+      "passed": true,
+      "detail": "[]",
+      "gate": "G1"
+    }
+  ],
+  "disagreements": [
+    "AC-03: the runner's checks fail, the judge gives pass on every dimension."
+  ],
+  "metrics": {
+    "chat_messages": 12,
+    "documents_uploaded": 2,
+    "pages_processed": 7,
+    "chunks_indexed": 27,
+    "model_calls": 18,
+    "embedding_calls": {
+      "ingestion_from_chunk_count": 3,
+      "search": 6
+    },
+    "judge_calls": 7,
+    "app_case_service_calls": {
+      "reads": 4,
+      "writes": 2
+    },
+    "runner_requests": {
+      "app": 14,
+      "case_service_reads": 28,
+      "dummy_controls": 2,
+      "judge": 7
+    },
+    "timings_seconds": {
+      "chat": {
+        "count": 12,
+        "total": 34.989,
+        "min": 0.003,
+        "median": 2.403,
+        "max": 9.148,
+        "each": [
+          9.148,
+          3.194,
+          2.403,
+          7.299,
+          5.234,
+          0.05,
+          3.811,
+          0.01,
+          2.041,
+          0.004,
+          0.003,
+          1.792
+        ]
+      },
+      "chat_app_side": {
+        "count": 12,
+        "total": 34.809,
+        "min": 0.0,
+        "median": 2.366,
+        "max": 9.066,
+        "each": [
+          9.066,
+          3.19,
+          2.366,
+          7.282,
+          5.222,
+          0.047,
+          3.806,
+          0.007,
+          2.037,
+          0.0,
+          0.0,
+          1.786
+        ]
+      },
+      "ingestion": {
+        "count": 2,
+        "total": 17.074,
+        "min": 2.196,
+        "median": 14.878,
+        "max": 14.878,
+        "each": [
+          2.196,
+          14.878
+        ]
+      },
+      "ingestion_app_side": {
+        "count": 2,
+        "total": 16.903,
+        "min": 2.104,
+        "median": 14.799,
+        "max": 14.799,
+        "each": [
+          2.104,
+          14.799
+        ]
+      },
+      "judge": {
+        "count": 7,
+        "total": 11.207,
+        "min": 0.914,
+        "median": 1.051,
+        "max": 2.858,
+        "each": [
+          2.677,
+          0.914,
+          1.78,
+          1.051,
+          0.937,
+          2.858,
+          0.99
+        ]
+      }
+    },
+    "errors": [
+      "2VfIY7Ek9_Btcg5U32ClOzb2V_HxmxfQ turn 1: HTTP 503 from GET /cases/HOU-DUMMY-001"
+    ]
+  }
+}

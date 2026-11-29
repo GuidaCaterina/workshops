@@ -27,6 +27,7 @@ dependencies = [
 [project.scripts]
 municipal-assistant = "municipal_assistant.__main__:main"
 dummy-case-service = "municipal_assistant.dummy_case_service.__main__:main"
+acceptance = "municipal_assistant.acceptance.__main__:main"
 
 [build-system]
 requires = ["hatchling"]

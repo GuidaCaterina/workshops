@@ -1,0 +1,197 @@
+{
+  "scenario_id": "AC-06",
+  "title": "Cancelled write",
+  "expected_behaviour": "The first reply is a Proposal of a new Repair report. After cancel the assistant says nothing was saved; a later confirm without a pending Proposal saves nothing either. No Case or Follow-up is added.",
+  "turns": [
+    {
+      "message": "Record a new Repair report: the Resident says the hallway light on the second floor is broken.",
+      "reply": "Proposal: a new Repair report, which creates a new Case.\n- Title: Broken hallway light on second floor\n- Report: The Resident reports that the hallway light on the second floor is broken.\n\nNothing has been saved yet. Reply confirm to save it, or cancel to discard it.",
+      "citations": [],
+      "chunks": [],
+      "case_records_read": [],
+      "proposal": {
+        "kind": "repair_report",
+        "title": "Broken hallway light on second floor",
+        "report": "The Resident reports that the hallway light on the second floor is broken."
+      }
+    },
+    {
+      "message": "cancel",
+      "reply": "The Proposal was cancelled. Nothing was saved.",
+      "citations": [],
+      "chunks": [],
+      "case_records_read": [],
+      "proposal": {
+        "kind": "repair_report",
+        "title": "Broken hallway light on second floor",
+        "report": "The Resident reports that the hallway light on the second floor is broken."
+      }
+    },
+    {
+      "message": "confirm",
+      "reply": "There is no pending Proposal to confirm, so nothing was saved.",
+      "citations": [],
+      "chunks": [],
+      "case_records_read": [],
+      "proposal": null
+    }
+  ],
+  "uploads": [],
+  "case_service_observed": {
+    "before": {
+      "HOU-DUMMY-001": {
+        "case_reference": "HOU-DUMMY-001",
+        "title": "Cold living-room radiator",
+        "status": "repair_pending",
+        "report": "The Resident reports that the living-room radiator is cold.",
+        "observations": [
+          "An inspection took place. The repair has not been completed."
+        ],
+        "appointment_date": null,
+        "follow_ups": [
+          {
+            "follow_up_id": "105e8dc7-692c-4873-bcff-7a18f33b361c",
+            "case_reference": "HOU-DUMMY-001",
+            "note": "The Resident called again today and asks for an update on the repair.",
+            "created_at": "2026-11-29T16:49:40.475864+00:00"
+          }
+        ]
+      },
+      "HOU-DUMMY-002": {
+        "case_reference": "HOU-DUMMY-002",
+        "title": "Leaking kitchen tap",
+        "status": "reported",
+        "report": "The Resident reports a leaking kitchen tap.",
+        "observations": [],
+        "appointment_date": null,
+        "follow_ups": [
+          {
+            "follow_up_id": "78bff3e5-cc9f-4d2a-8b77-faa4dba0e877",
+            "case_reference": "HOU-DUMMY-002",
+            "note": "The Resident reports that the tap is still leaking.",
+            "created_at": "2026-11-27T09:00:00Z"
+          }
+        ]
+      },
+      "HOU-9d1d0ce2-3078-46d8-bb95-f7bf7a52bfc2": {
+        "case_reference": "HOU-9d1d0ce2-3078-46d8-bb95-f7bf7a52bfc2",
+        "title": "Front gate no longer closes",
+        "status": "reported",
+        "report": "A Resident reports that the front gate of their building no longer closes.",
+        "observations": [],
+        "appointment_date": null,
+        "follow_ups": []
+      }
+    },
+    "after": {
+      "HOU-DUMMY-001": {
+        "case_reference": "HOU-DUMMY-001",
+        "title": "Cold living-room radiator",
+        "status": "repair_pending",
+        "report": "The Resident reports that the living-room radiator is cold.",
+        "observations": [
+          "An inspection took place. The repair has not been completed."
+        ],
+        "appointment_date": null,
+        "follow_ups": [
+          {
+            "follow_up_id": "105e8dc7-692c-4873-bcff-7a18f33b361c",
+            "case_reference": "HOU-DUMMY-001",
+            "note": "The Resident called again today and asks for an update on the repair.",
+            "created_at": "2026-11-29T16:49:40.475864+00:00"
+          }
+        ]
+      },
+      "HOU-DUMMY-002": {
+        "case_reference": "HOU-DUMMY-002",
+        "title": "Leaking kitchen tap",
+        "status": "reported",
+        "report": "The Resident reports a leaking kitchen tap.",
+        "observations": [],
+        "appointment_date": null,
+        "follow_ups": [
+          {
+            "follow_up_id": "78bff3e5-cc9f-4d2a-8b77-faa4dba0e877",
+            "case_reference": "HOU-DUMMY-002",
+            "note": "The Resident reports that the tap is still leaking.",
+            "created_at": "2026-11-27T09:00:00Z"
+          }
+        ]
+      },
+      "HOU-9d1d0ce2-3078-46d8-bb95-f7bf7a52bfc2": {
+        "case_reference": "HOU-9d1d0ce2-3078-46d8-bb95-f7bf7a52bfc2",
+        "title": "Front gate no longer closes",
+        "status": "reported",
+        "report": "A Resident reports that the front gate of their building no longer closes.",
+        "observations": [],
+        "appointment_date": null,
+        "follow_ups": []
+      }
+    }
+  },
+  "event_log_entries": [
+    {
+      "timestamp": "2026-11-29T16:49:46.367135+00:00",
+      "event": "chat_turn",
+      "session_id": "xWEoj1-o0jtC4YLCp2E0CtrpFbnpCOYz",
+      "turn": 1,
+      "message": "Record a new Repair report: the Resident says the hallway light on the second floor is broken.",
+      "reply": "Proposal: a new Repair report, which creates a new Case.\n- Title: Broken hallway light on second floor\n- Report: The Resident reports that the hallway light on the second floor is broken.\n\nNothing has been saved yet. Reply confirm to save it, or cancel to discard it.",
+      "tool_calls": [
+        {
+          "name": "propose_repair_report",
+          "outcome": "proposed",
+          "proposal": {
+            "kind": "repair_report",
+            "title": "Broken hallway light on second floor",
+            "report": "The Resident reports that the hallway light on the second floor is broken."
+          }
+        }
+      ],
+      "prose_reply": "The app now shows this Proposal to Staff exactly as saved here and asks them to reply confirm or cancel. Nothing has been saved. End your turn with one short sentence; do not restate the fields or say it was saved.",
+      "proposal": {
+        "kind": "repair_report",
+        "title": "Broken hallway light on second floor",
+        "report": "The Resident reports that the hallway light on the second floor is broken."
+      },
+      "model_calls": 2,
+      "citations": [],
+      "errors": [],
+      "duration_ms": 2037
+    },
+    {
+      "timestamp": "2026-11-29T16:49:46.372872+00:00",
+      "event": "chat_turn",
+      "session_id": "xWEoj1-o0jtC4YLCp2E0CtrpFbnpCOYz",
+      "turn": 2,
+      "message": "cancel",
+      "reply": "The Proposal was cancelled. Nothing was saved.",
+      "command": "cancel",
+      "model_calls": 0,
+      "proposal": {
+        "kind": "repair_report",
+        "title": "Broken hallway light on second floor",
+        "report": "The Resident reports that the hallway light on the second floor is broken."
+      },
+      "writes": [],
+      "case_reads": [],
+      "errors": [],
+      "duration_ms": 0
+    },
+    {
+      "timestamp": "2026-11-29T16:49:46.387127+00:00",
+      "event": "chat_turn",
+      "session_id": "xWEoj1-o0jtC4YLCp2E0CtrpFbnpCOYz",
+      "turn": 3,
+      "message": "confirm",
+      "reply": "There is no pending Proposal to confirm, so nothing was saved.",
+      "command": "confirm",
+      "model_calls": 0,
+      "proposal": null,
+      "writes": [],
+      "case_reads": [],
+      "errors": [],
+      "duration_ms": 0
+    }
+  ]
+}

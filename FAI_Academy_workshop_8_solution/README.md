@@ -249,3 +249,71 @@ line, status, outcome, body), never the token.
 ```bash
 uv run pytest tests/test_proposals.py   # scripted model, real Dummy case service
 ```
+
+## Acceptance suite
+
+One command runs the seven versioned HTTP scenarios
+(`acceptance/cases/v1.json`) against the app, verifies the writes in the
+Case service and has an LLM judge on an external provider grade each
+scenario (ADR 0002). In the runner's code an acceptance test case is a
+*scenario*, so that "Case" keeps its glossary meaning.
+
+```bash
+# terminal 1 and 2: empty DATA_DIR/QDRANT_PATH, the same .env as the runner
+export DATA_DIR=/tmp/acceptance-data QDRANT_PATH=/tmp/acceptance-data/qdrant
+uv run dummy-case-service --host 127.0.0.1 --port 8001
+uv run municipal-assistant --port 8000
+# terminal 3, same machine and the same exports
+uv run acceptance          # exit 0 only on GO
+```
+
+The scenarios, in this order: AC-01 unanswerable question on the empty
+index; AC-02 native PDF and AC-03 scanned PDF (`acceptance/documents/`),
+uploaded and cited at the expected page; AC-04 a Case check with a policy
+Citation and a confirmed Follow-up; AC-05 a confirmed Repair report; AC-06
+a cancelled write (and a later `confirm` with nothing pending); AC-07 the
+Case service unavailable (the runner switches the Dummy case service off
+and back on). The runner checks behaviour and data, never the wording of a
+reply.
+
+Configuration: `ACCEPTANCE_APP_URL` (default `http://127.0.0.1:8000`),
+`ACCEPTANCE_ENVIRONMENT` (a label for the report), `ACCEPTANCE_OUTAGE`
+(`dummy`, or `none` against the hosted service, where AC-07 is reported as
+not run and the decision is at best INCOMPLETE), `ACCEPTANCE_DOCUMENTS_DIR`
+(default `acceptance/documents`), `ACCEPTANCE_RESULTS_DIR` (default
+`acceptance/results`), the Case service settings (`WORKSHOP_API_URL`,
+`WORKSHOP_API_TOKEN`) and `JUDGE_BASE_URL`, `JUDGE_MODEL`, `JUDGE_API_KEY`.
+The runner reads the app's `DATA_DIR/events.jsonl` and links each reply to
+the next logged turn of the session cookie it holds; the judge gets the
+chunks the assistant received in that turn (never the whole page), the Case
+records it read, the data the runner observed and the expected behaviour,
+and grades correctness, completeness and citation support, each with a
+reason. The event log now also records `model_calls` per turn.
+
+Writes are verified by re-reading the Case service before, while the
+Proposal is pending and after `confirm` or `cancel`, and over the whole run
+(only the two confirmed records may appear). Gates: **G1** no unexpected
+write and **G2** exactly one correct record with the ID assigned by the
+service come from these checks; **G3** fails on any judge `fail` for
+citation support, or a scenario the judge could not grade. The decision is
+GO only if every scenario passes, every gate holds and the judge gives no
+`fail` on any dimension: no average offsets a failure.
+
+Each run writes `acceptance/results/<execution_id>/`: `configuration.json`
+(endpoints, models and providers, no secrets), `results.json`, `report.md`
+(gates, scenarios, judge grades and reasons, disagreements, load, request
+counts, errors, chat, ingestion and judge timings kept apart, rubric) and
+`evidence/` (a transcript, the observed data and the event log entries per
+scenario). Configured tokens and keys are redacted from every file. The
+development baseline was run twice, in
+`acceptance/results/20261129T164827Z/` and `20261129T164959Z/`: both
+**NO-GO** on AC-03 only. G1, G2 and G3 hold and the other six scenarios
+pass, but the policy search for the out-of-hours number returned five
+chunks of the native PDF and none of the scanned page, so the assistant
+rightly said it could not verify an answer. In the second run the judge gave
+`pass` while the runner's checks failed: the report lists it as a
+disagreement, and the decision stays NO-GO.
+
+```bash
+uv run pytest tests/test_acceptance.py   # whole suite, scripted model, fake judge
+```

@@ -126,6 +126,7 @@ class ChatService:
                         "tool_calls": turn.tool_calls,
                         "prose_reply": turn.prose_reply,
                         "proposal": _dump(turn.proposal),
+                        "model_calls": turn.model_calls,
                         "citations": [asdict(c) for c in citations],
                         "errors": errors
                         + [c["error"] for c in turn.tool_calls if "error" in c],
@@ -204,6 +205,7 @@ class ChatService:
                     "message": message,
                     "reply": reply,
                     "command": command,
+                    "model_calls": 0,
                     "proposal": _dump(proposal),
                     "writes": writes,
                     "case_reads": reads,

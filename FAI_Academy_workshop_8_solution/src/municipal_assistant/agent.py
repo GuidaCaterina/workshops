@@ -42,6 +42,7 @@ from agents import (
     OpenAIChatCompletionsModel,
     RunConfig,
     RunContextWrapper,
+    RunHooks,
     Runner,
     TResponseInputItem,
     function_tool,
@@ -81,6 +82,7 @@ class TurnContext:
     prose_reply: str | None = None  # The agent's reply, before the app's checks.
     proposal: Proposal | None = None  # The latest valid Proposal of the turn.
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
+    model_calls: int = 0  # Counted for the event log, as the phase 6 report asks.
 
     def supplied(self, case_reference: str) -> bool:
         """Written whole by Staff somewhere in the chat; being listed is not enough."""
@@ -390,6 +392,19 @@ def build_agent(model: Model) -> Agent[TurnContext]:
     )
 
 
+class _CountModelCalls(RunHooks[TurnContext]):
+    """Counts each model call of the turn, also when the run then fails."""
+
+    async def on_llm_start(
+        self,
+        context: RunContextWrapper[TurnContext],
+        agent: Agent[TurnContext],
+        system_prompt: str | None,
+        input_items: list[TResponseInputItem],
+    ) -> None:
+        context.context.model_calls += 1
+
+
 async def run_agent(
     agent: Agent[TurnContext], items: list[TResponseInputItem], turn: TurnContext
 ) -> str:
@@ -400,5 +415,6 @@ async def run_agent(
         context=turn,
         max_turns=MAX_TURNS,
         run_config=RUN_CONFIG,
+        hooks=_CountModelCalls(),
     )
     return str(result.final_output or "").strip()

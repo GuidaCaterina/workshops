@@ -1,0 +1,139 @@
+{
+  "scenario_id": "AC-02",
+  "title": "Native PDF uploaded and cited",
+  "expected_behaviour": "The uploaded native PDF becomes ready. The reply says that the Directorate is responsible for the domestic water supply and distribution (including the storage tank and the hot water cylinder), and cites page 1 of that document.",
+  "turns": [
+    {
+      "message": "Who is responsible for the domestic water supply in a directorate home?",
+      "reply": "The Directorate is responsible for the domestic water supply and distribution, including the storage tank and the hot water cylinder.",
+      "citations": [
+        {
+          "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+          "page": 1
+        }
+      ],
+      "chunks": [
+        {
+          "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+          "pages": [
+            1
+          ],
+          "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nDomestic water supply and distribution (including storage tank and the hot water\ncylinder)\n\nDrains (not main sewers ­ these are the responsibility of Latentia Water Service)\n\nPlumbing repairs\nRainwater pipes\nShower curtain and rail for wet-floor showers or level-access showers only\nSoil and vent pipes\nWashing machine fittings at change of tenancy (renewal or provision of)"
+        },
+        {
+          "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+          "pages": [
+            4
+          ],
+          "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services"
+        },
+        {
+          "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+          "pages": [
+            3
+          ],
+          "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services\n\nGlazing on inside doors ­ where applicable, the Directorate will replace any non­\n\nregulation glass on internal doors with safety glass\nInside doors\nOutside doors (including doors to flats in closes)"
+        },
+        {
+          "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+          "pages": [
+            1
+          ],
+          "text": "Public housing repairs ­ responsibilities\n\nWhen it comes to repairs to your directorate property, the Directorate is responsible for\n\nrepairing and maintaining the structure of your property. You are responsible for minor\nrepairs, to help keep it to a good standard.\n\nWe've broken this down into the sections below:"
+        },
+        {
+          "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+          "pages": [
+            2
+          ],
+          "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nGas, electrical, or solid-fuel installations - servicing and maintenance\nChimney, fireplace, fire basket, baby bricks and tiles"
+        }
+      ],
+      "case_records_read": [],
+      "proposal": null
+    }
+  ],
+  "uploads": [
+    {
+      "filename": "Public housing repairs - responsibilities - Latentia.pdf",
+      "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+      "status": "ready",
+      "pages": 5
+    }
+  ],
+  "case_service_observed": {},
+  "event_log_entries": [
+    {
+      "timestamp": "2026-11-29T16:49:10.479121+00:00",
+      "event": "chat_turn",
+      "session_id": "2XANl6WDw0ys167lMintbI10BypBJlpb",
+      "turn": 1,
+      "message": "Who is responsible for the domestic water supply in a directorate home?",
+      "reply": "The Directorate is responsible for the domestic water supply and distribution, including the storage tank and the hot water cylinder.",
+      "tool_calls": [
+        {
+          "name": "search_policies",
+          "query": "domestic water supply responsibility directorate home",
+          "chunks": [
+            {
+              "citation": 1,
+              "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+              "pages": [
+                1
+              ],
+              "section": "Directorate's responsibility",
+              "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nDomestic water supply and distribution (including storage tank and the hot water\ncylinder)\n\nDrains (not main sewers ­ these are the responsibility of Latentia Water Service)\n\nPlumbing repairs\nRainwater pipes\nShower curtain and rail for wet-floor showers or level-access showers only\nSoil and vent pipes\nWashing machine fittings at change of tenancy (renewal or provision of)"
+            },
+            {
+              "citation": 2,
+              "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+              "pages": [
+                4
+              ],
+              "section": "Directorate's responsibility",
+              "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services"
+            },
+            {
+              "citation": 3,
+              "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+              "pages": [
+                3
+              ],
+              "section": "Directorate's responsibility",
+              "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services\n\nGlazing on inside doors ­ where applicable, the Directorate will replace any non­\n\nregulation glass on internal doors with safety glass\nInside doors\nOutside doors (including doors to flats in closes)"
+            },
+            {
+              "citation": 4,
+              "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+              "pages": [
+                1
+              ],
+              "section": "Public housing repairs ­ responsibilities",
+              "text": "Public housing repairs ­ responsibilities\n\nWhen it comes to repairs to your directorate property, the Directorate is responsible for\n\nrepairing and maintaining the structure of your property. You are responsible for minor\nrepairs, to help keep it to a good standard.\n\nWe've broken this down into the sections below:"
+            },
+            {
+              "citation": 5,
+              "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+              "pages": [
+                2
+              ],
+              "section": "Directorate's responsibility",
+              "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nGas, electrical, or solid-fuel installations - servicing and maintenance\nChimney, fireplace, fire basket, baby bricks and tiles"
+            }
+          ]
+        }
+      ],
+      "prose_reply": "The Directorate is responsible for the domestic water supply and distribution, including the storage tank and the hot water cylinder [1].",
+      "proposal": null,
+      "model_calls": 2,
+      "citations": [
+        {
+          "document_id": "fc94b64d28f947c3af18e14b50fb333a",
+          "page": 1
+        }
+      ],
+      "errors": [],
+      "duration_ms": 3190
+    }
+  ]
+}
