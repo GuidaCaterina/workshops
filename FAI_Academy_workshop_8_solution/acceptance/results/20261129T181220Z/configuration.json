@@ -1,0 +1,13 @@
+{
+  "environment": "development",
+  "app_url": "http://127.0.0.1:8020",
+  "case_service_url": "http://127.0.0.1:8021",
+  "generation_model": "qwen/qwen3.6-35b-a3b",
+  "generation_endpoint": "https://openrouter.ai/api/v1",
+  "embedding_model": "openai/text-embedding-3-small",
+  "embedding_endpoint": "https://openrouter.ai/api/v1",
+  "judge_model": "google/gemma-4-26b-a4b-it",
+  "judge_endpoint": "https://openrouter.ai/api/v1",
+  "data_dir": "/tmp/claude-1000/-home-utente-projects-ws8-wsl/0f88fe62-61f5-4193-8c33-9d889d4fd099/scratchpad/simplified/data",
+  "suite_version": "1"
+}

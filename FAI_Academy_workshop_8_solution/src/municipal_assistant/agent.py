@@ -7,8 +7,11 @@ that record what they observed. The search comes from the workshop 6
 indexing turns it into a vector, and Qdrant returns the closest ready chunks.
 Whole chunks are kept within a token budget, as in the workshop 6
 ``pack_context``, and each gets a temporary citation number for this turn
-only. The tool shows the agent document ID and pages too, but the app takes
-them from the chunk metadata, never from the reply. The final output is
+only. Every chunk starts with its document title, so a query that repeats
+one title could fill every place with that document: ``select_hits`` gives
+one document at most ``SEARCH_PER_DOCUMENT`` places while others have
+candidates. The tool shows the agent document ID and pages too, but the app
+takes them from the chunk metadata, never from the reply. The final output is
 the agent's reply in prose, which ``chat.py`` checks (ADR 0004).
 
 The Case tools are adapted from the workshop 7 ``municipal_tools.py``: the
@@ -31,6 +34,7 @@ it only after Confirmation (``chat.py``).
 import asyncio
 import json
 import re
+from collections import Counter
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any
@@ -60,6 +64,8 @@ from .proposals import FollowUp, Proposal, RepairReport
 
 SEARCH_LIMIT = 5
 SEARCH_TOKEN_BUDGET = 3000
+SEARCH_CANDIDATES = 20  # Read from Qdrant before the per-document quota.
+SEARCH_PER_DOCUMENT = 3
 MAX_TURNS = 8
 MAX_TOKENS = 2500  # Room for reasoning models before the answer.
 
@@ -336,13 +342,15 @@ async def search_policies(ctx: RunContextWrapper[TurnContext], query: str) -> st
     turn.tool_calls.append(call)
     try:
         [vector] = await asyncio.to_thread(turn.embedder.embed, [query])
-        hits = await asyncio.to_thread(turn.index.search, vector, limit=SEARCH_LIMIT)
+        hits = await asyncio.to_thread(
+            turn.index.search, vector, limit=SEARCH_CANDIDATES
+        )
     except Exception as exc:
         call["error"] = f"{type(exc).__name__}: {exc}"
         return "The policy search is unavailable right now; no passages were returned."
     passages = []
     tokens = 0
-    for hit in hits:  # Whole chunks only, as in the workshop 6 ``pack_context``.
+    for hit in select_hits(hits):  # Whole chunks, as in workshop 6 ``pack_context``.
         tokens += count_tokens(hit.text)
         if tokens > SEARCH_TOKEN_BUDGET:
             break
@@ -360,6 +368,20 @@ async def search_policies(ctx: RunContextWrapper[TurnContext], query: str) -> st
     if not passages:
         return "No passages were found in the uploaded policy documents."
     return json.dumps(passages, ensure_ascii=False)
+
+
+def select_hits(hits: list[SearchHit]) -> list[SearchHit]:
+    """The best ``SEARCH_LIMIT`` hits, at most ``SEARCH_PER_DOCUMENT`` per document.
+
+    Places nobody else can take go to the next best hits, so a search over a
+    single document still returns ``SEARCH_LIMIT`` chunks.
+    """
+    taken: Counter[str] = Counter()
+    first, rest = [], []
+    for hit in hits:  # Qdrant returns them best first.
+        taken[hit.document_id] += 1
+        (first if taken[hit.document_id] <= SEARCH_PER_DOCUMENT else rest).append(hit)
+    return sorted((first + rest)[:SEARCH_LIMIT], key=lambda h: h.score, reverse=True)
 
 
 def chat_model(settings: Settings) -> Model:

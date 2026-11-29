@@ -132,8 +132,11 @@ Delete the cookie jar to start a new chat. The single agent (ADR 0001,
 `src/municipal_assistant/agent.py`) runs on `MODEL_NAME` over Chat
 Completions, at most 8 model turns per message. Its tool `search_policies`
 embeds the query the agent writes and returns up to 5 ready chunks (whole
-chunks within 3000 tokens), each numbered for this turn only. The agent
-cites those numbers; the app keeps only numbers returned in the turn, takes
+chunks within 3000 tokens), each numbered for this turn only. They are
+picked from the 20 nearest, at most 3 per Policy document while another
+document has a candidate: every chunk starts with its document title, so a
+query that repeats one title would otherwise fill all 5. The agent cites
+those numbers; the app keeps only numbers returned in the turn, takes
 `document_id` and page from the chunk metadata, and strips the markers from
 the reply. The reply becomes a prudent "cannot verify" with
 `citations: []` when the agent searched but nothing came back (empty index

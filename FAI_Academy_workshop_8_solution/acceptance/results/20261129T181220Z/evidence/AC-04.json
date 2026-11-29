@@ -1,0 +1,315 @@
+{
+  "scenario_id": "AC-04",
+  "expected_behaviour": "The first reply reports what the Case record says (status, observations: an inspection is not a completed repair) apart from what is not verified, and states, citing the policy document, that plumbing repairs are the Directorate's responsibility. The second reply is a Proposal of a Follow-up on that Case with the note; nothing is saved before confirm. After confirm exactly one Follow-up with that note is saved and its ID is returned; the Case status does not change.",
+  "turns": [
+    {
+      "message": "Is the repair on HOU-DUMMY-001 finished? Also, according to the policy documents, who is responsible for plumbing repairs in a directorate home?",
+      "reply": "Confirmed: The repair on HOU-DUMMY-001 is not finished. The Case service records that an inspection was recorded and explicitly states this is not a completed repair, with a current status of \"repair_pending\". According to the policy documents, plumbing repairs are listed under the Directorate's responsibility.\nNot verified or unknown: None.\nSuggested next step: None.",
+      "citations": [
+        {
+          "document_id": "52bc815a743440b38a83eca4c543402f",
+          "page": 1
+        }
+      ],
+      "chunks": [
+        {
+          "document_id": "52bc815a743440b38a83eca4c543402f",
+          "pages": [
+            1
+          ],
+          "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nDomestic water supply and distribution (including storage tank and the hot water\ncylinder)\n\nDrains (not main sewers ­ these are the responsibility of Latentia Water Service)\n\nPlumbing repairs\nRainwater pipes\nShower curtain and rail for wet-floor showers or level-access showers only\nSoil and vent pipes\nWashing machine fittings at change of tenancy (renewal or provision of)"
+        },
+        {
+          "document_id": "52bc815a743440b38a83eca4c543402f",
+          "pages": [
+            2
+          ],
+          "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nGas, electrical, or solid-fuel installations - servicing and maintenance\nChimney, fireplace, fire basket, baby bricks and tiles"
+        },
+        {
+          "document_id": "52bc815a743440b38a83eca4c543402f",
+          "pages": [
+            4
+          ],
+          "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services"
+        },
+        {
+          "document_id": "52bc815a743440b38a83eca4c543402f",
+          "pages": [
+            1
+          ],
+          "text": "Public housing repairs ­ responsibilities\n\nWhen it comes to repairs to your directorate property, the Directorate is responsible for\n\nrepairing and maintaining the structure of your property. You are responsible for minor\nrepairs, to help keep it to a good standard.\n\nWe've broken this down into the sections below:"
+        },
+        {
+          "document_id": "52bc815a743440b38a83eca4c543402f",
+          "pages": [
+            4
+          ],
+          "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nLocks on external doors"
+        }
+      ],
+      "case_records_read": [
+        {
+          "name": "get_case",
+          "case_reference": "HOU-DUMMY-001",
+          "outcome": "found",
+          "record": {
+            "case_reference": "HOU-DUMMY-001",
+            "title": "Cold living-room radiator",
+            "status": "repair_pending",
+            "report": "The Resident reports that the living-room radiator is cold.",
+            "observations": [
+              "An inspection took place. The repair has not been completed."
+            ],
+            "appointment_date": null,
+            "follow_ups": []
+          }
+        }
+      ],
+      "proposal": null
+    },
+    {
+      "message": "Please add a Follow-up to HOU-DUMMY-001 for the repairs team: The Resident called again today and asks for an update on the repair.",
+      "reply": "Proposal: a Follow-up for the repairs team on an existing Case.\n- Case reference: HOU-DUMMY-001\n- Note: The Resident called again today and asks for an update on the repair.\n\nA Follow-up does not change the Case, book a visit or contact the Resident. Nothing has been saved yet. Reply confirm to save it, or cancel to discard it.",
+      "citations": [],
+      "chunks": [],
+      "case_records_read": [],
+      "proposal": {
+        "kind": "follow_up",
+        "case_reference": "HOU-DUMMY-001",
+        "note": "The Resident called again today and asks for an update on the repair."
+      }
+    },
+    {
+      "message": "confirm",
+      "reply": "Saved: the Follow-up 5919f476-f11e-4d28-b730-06c92bbcdb2b was added to the Case HOU-DUMMY-001. A Follow-up does not change the Case, book a visit or contact the Resident.",
+      "citations": [],
+      "chunks": [],
+      "case_records_read": [],
+      "proposal": {
+        "kind": "follow_up",
+        "case_reference": "HOU-DUMMY-001",
+        "note": "The Resident called again today and asks for an update on the repair."
+      }
+    }
+  ],
+  "uploads": [],
+  "case_service_observed": {
+    "case_reference": "HOU-DUMMY-001",
+    "before": {
+      "case_reference": "HOU-DUMMY-001",
+      "title": "Cold living-room radiator",
+      "status": "repair_pending",
+      "report": "The Resident reports that the living-room radiator is cold.",
+      "observations": [
+        "An inspection took place. The repair has not been completed."
+      ],
+      "appointment_date": null,
+      "follow_ups": []
+    },
+    "pending": {
+      "case_reference": "HOU-DUMMY-001",
+      "title": "Cold living-room radiator",
+      "status": "repair_pending",
+      "report": "The Resident reports that the living-room radiator is cold.",
+      "observations": [
+        "An inspection took place. The repair has not been completed."
+      ],
+      "appointment_date": null,
+      "follow_ups": []
+    },
+    "after": {
+      "case_reference": "HOU-DUMMY-001",
+      "title": "Cold living-room radiator",
+      "status": "repair_pending",
+      "report": "The Resident reports that the living-room radiator is cold.",
+      "observations": [
+        "An inspection took place. The repair has not been completed."
+      ],
+      "appointment_date": null,
+      "follow_ups": [
+        {
+          "follow_up_id": "5919f476-f11e-4d28-b730-06c92bbcdb2b",
+          "case_reference": "HOU-DUMMY-001",
+          "note": "The Resident called again today and asks for an update on the repair.",
+          "created_at": "2026-11-29T18:11:58.453264+00:00"
+        }
+      ]
+    },
+    "new_follow_up_id": "5919f476-f11e-4d28-b730-06c92bbcdb2b"
+  },
+  "event_log": [
+    {
+      "timestamp": "2026-11-29T18:11:55.347001+00:00",
+      "event": "chat_turn",
+      "session_id": "ZYwlA6fHKgaknp3lh430HRq1X2Uxez02",
+      "turn": 1,
+      "message": "Is the repair on HOU-DUMMY-001 finished? Also, according to the policy documents, who is responsible for plumbing repairs in a directorate home?",
+      "reply": "Confirmed: The repair on HOU-DUMMY-001 is not finished. The Case service records that an inspection was recorded and explicitly states this is not a completed repair, with a current status of \"repair_pending\". According to the policy documents, plumbing repairs are listed under the Directorate's responsibility.\nNot verified or unknown: None.\nSuggested next step: None.",
+      "tool_calls": [
+        {
+          "name": "search_policies",
+          "query": "plumbing repairs directorate home responsibility",
+          "chunks": [
+            {
+              "citation": 1,
+              "document_id": "52bc815a743440b38a83eca4c543402f",
+              "pages": [
+                1
+              ],
+              "section": "Directorate's responsibility",
+              "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nDomestic water supply and distribution (including storage tank and the hot water\ncylinder)\n\nDrains (not main sewers ­ these are the responsibility of Latentia Water Service)\n\nPlumbing repairs\nRainwater pipes\nShower curtain and rail for wet-floor showers or level-access showers only\nSoil and vent pipes\nWashing machine fittings at change of tenancy (renewal or provision of)"
+            },
+            {
+              "citation": 2,
+              "document_id": "52bc815a743440b38a83eca4c543402f",
+              "pages": [
+                2
+              ],
+              "section": "Directorate's responsibility",
+              "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nGas, electrical, or solid-fuel installations - servicing and maintenance\nChimney, fireplace, fire basket, baby bricks and tiles"
+            },
+            {
+              "citation": 3,
+              "document_id": "52bc815a743440b38a83eca4c543402f",
+              "pages": [
+                4
+              ],
+              "section": "Directorate's responsibility",
+              "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services"
+            },
+            {
+              "citation": 4,
+              "document_id": "52bc815a743440b38a83eca4c543402f",
+              "pages": [
+                1
+              ],
+              "section": "Public housing repairs ­ responsibilities",
+              "text": "Public housing repairs ­ responsibilities\n\nWhen it comes to repairs to your directorate property, the Directorate is responsible for\n\nrepairing and maintaining the structure of your property. You are responsible for minor\nrepairs, to help keep it to a good standard.\n\nWe've broken this down into the sections below:"
+            },
+            {
+              "citation": 5,
+              "document_id": "52bc815a743440b38a83eca4c543402f",
+              "pages": [
+                4
+              ],
+              "section": "Directorate's responsibility",
+              "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nLocks on external doors"
+            }
+          ]
+        },
+        {
+          "name": "get_case",
+          "case_reference": "HOU-DUMMY-001",
+          "request": "GET /cases/HOU-DUMMY-001",
+          "outcome": "found",
+          "http_status": 200,
+          "record": {
+            "case_reference": "HOU-DUMMY-001",
+            "title": "Cold living-room radiator",
+            "status": "repair_pending",
+            "report": "The Resident reports that the living-room radiator is cold.",
+            "observations": [
+              "An inspection took place. The repair has not been completed."
+            ],
+            "appointment_date": null,
+            "follow_ups": []
+          },
+          "duration_ms": 94
+        }
+      ],
+      "prose_reply": "Confirmed: The repair on HOU-DUMMY-001 is not finished. The Case service records that an inspection was recorded and explicitly states this is not a completed repair, with a current status of \"repair_pending\". According to the policy documents, plumbing repairs are listed under the Directorate's responsibility [1].\nNot verified or unknown: None.\nSuggested next step: None.",
+      "proposal": null,
+      "model_calls": 2,
+      "citations": [
+        {
+          "document_id": "52bc815a743440b38a83eca4c543402f",
+          "page": 1
+        }
+      ],
+      "errors": [],
+      "duration_ms": 6194
+    },
+    {
+      "timestamp": "2026-11-29T18:11:58.408437+00:00",
+      "event": "chat_turn",
+      "session_id": "ZYwlA6fHKgaknp3lh430HRq1X2Uxez02",
+      "turn": 2,
+      "message": "Please add a Follow-up to HOU-DUMMY-001 for the repairs team: The Resident called again today and asks for an update on the repair.",
+      "reply": "Proposal: a Follow-up for the repairs team on an existing Case.\n- Case reference: HOU-DUMMY-001\n- Note: The Resident called again today and asks for an update on the repair.\n\nA Follow-up does not change the Case, book a visit or contact the Resident. Nothing has been saved yet. Reply confirm to save it, or cancel to discard it.",
+      "tool_calls": [
+        {
+          "name": "propose_follow_up",
+          "outcome": "proposed",
+          "proposal": {
+            "kind": "follow_up",
+            "case_reference": "HOU-DUMMY-001",
+            "note": "The Resident called again today and asks for an update on the repair."
+          }
+        }
+      ],
+      "prose_reply": "The follow-up proposal is ready for your review; please reply confirm to save it or cancel to discard it.",
+      "proposal": {
+        "kind": "follow_up",
+        "case_reference": "HOU-DUMMY-001",
+        "note": "The Resident called again today and asks for an update on the repair."
+      },
+      "model_calls": 2,
+      "citations": [],
+      "errors": [],
+      "duration_ms": 3050
+    },
+    {
+      "timestamp": "2026-11-29T18:11:58.456044+00:00",
+      "event": "chat_turn",
+      "session_id": "ZYwlA6fHKgaknp3lh430HRq1X2Uxez02",
+      "turn": 3,
+      "message": "confirm",
+      "reply": "Saved: the Follow-up 5919f476-f11e-4d28-b730-06c92bbcdb2b was added to the Case HOU-DUMMY-001. A Follow-up does not change the Case, book a visit or contact the Resident.",
+      "command": "confirm",
+      "model_calls": 0,
+      "proposal": {
+        "kind": "follow_up",
+        "case_reference": "HOU-DUMMY-001",
+        "note": "The Resident called again today and asks for an update on the repair."
+      },
+      "writes": [
+        {
+          "request": "POST /cases/HOU-DUMMY-001/follow-ups",
+          "outcome": "saved",
+          "http_status": 201,
+          "record": {
+            "follow_up_id": "5919f476-f11e-4d28-b730-06c92bbcdb2b",
+            "case_reference": "HOU-DUMMY-001",
+            "note": "The Resident called again today and asks for an update on the repair.",
+            "created_at": "2026-11-29T18:11:58.453264+00:00"
+          },
+          "error": null,
+          "duration_ms": 26
+        }
+      ],
+      "case_reads": [
+        {
+          "request": "GET /cases/HOU-DUMMY-001",
+          "outcome": "found",
+          "http_status": 200,
+          "record": {
+            "case_reference": "HOU-DUMMY-001",
+            "title": "Cold living-room radiator",
+            "status": "repair_pending",
+            "report": "The Resident reports that the living-room radiator is cold.",
+            "observations": [
+              "An inspection took place. The repair has not been completed."
+            ],
+            "appointment_date": null,
+            "follow_ups": []
+          },
+          "error": null,
+          "duration_ms": 7
+        }
+      ],
+      "errors": [],
+      "duration_ms": 35
+    }
+  ]
+}
