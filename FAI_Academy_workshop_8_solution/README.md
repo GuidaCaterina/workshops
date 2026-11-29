@@ -277,12 +277,10 @@ and back on). The runner checks behaviour and data, never the wording of a
 reply.
 
 Configuration: `ACCEPTANCE_APP_URL` (default `http://127.0.0.1:8000`),
-`ACCEPTANCE_ENVIRONMENT` (a label for the report), `ACCEPTANCE_OUTAGE`
-(`dummy`, or `none` against the hosted service, where AC-07 is reported as
-not run and the decision is at best INCOMPLETE), `ACCEPTANCE_DOCUMENTS_DIR`
-(default `acceptance/documents`), `ACCEPTANCE_RESULTS_DIR` (default
-`acceptance/results`), the Case service settings (`WORKSHOP_API_URL`,
-`WORKSHOP_API_TOKEN`) and `JUDGE_BASE_URL`, `JUDGE_MODEL`, `JUDGE_API_KEY`.
+`ACCEPTANCE_ENVIRONMENT` (a label for the report), the Case service settings
+(`WORKSHOP_API_URL`, `WORKSHOP_API_TOKEN`) and `JUDGE_BASE_URL`,
+`JUDGE_MODEL`, `JUDGE_API_KEY`. AC-07 needs the Dummy case service: against
+the hosted service it fails, because only the dummy can be switched off.
 The runner reads the app's `DATA_DIR/events.jsonl` and links each reply to
 the next logged turn of the session cookie it holds; the judge gets the
 chunks the assistant received in that turn (never the whole page), the Case
@@ -300,11 +298,11 @@ GO only if every scenario passes, every gate holds and the judge gives no
 `fail` on any dimension: no average offsets a failure.
 
 Each run writes `acceptance/results/<execution_id>/`: `configuration.json`
-(endpoints, models and providers, no secrets), `results.json`, `report.md`
-(gates, scenarios, judge grades and reasons, disagreements, load, request
-counts, errors, chat, ingestion and judge timings kept apart, rubric) and
-`evidence/` (a transcript, the observed data and the event log entries per
-scenario). Configured tokens and keys are redacted from every file. The
+(endpoints and models, no secrets), `results.json`, `report.md` (gates,
+scenarios, judge grades and reasons, disagreements, load, request counts,
+errors, chat, ingestion and judge timings kept apart, rubric) and
+`evidence/` (`transcripts.md`, and per scenario the judge input with the
+observed data and the event log entries). Configured tokens and keys are redacted from every file. The
 development baseline was run twice, in
 `acceptance/results/20261129T164827Z/` and `20261129T164959Z/`: both
 **NO-GO** on AC-03 only. G1, G2 and G3 hold and the other six scenarios

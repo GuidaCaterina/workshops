@@ -18,10 +18,9 @@ from test_documents import FakeEmbedder
 
 from municipal_assistant.acceptance.judge import Grade, Grades, Level
 from municipal_assistant.acceptance.report import save_run
-from municipal_assistant.acceptance.runner import RunnerSettings, run_suite
-from municipal_assistant.acceptance.suite import load_suite
+from municipal_assistant.acceptance.runner import RunnerSettings, load_suite, run_suite
 from municipal_assistant.app import create_app
-from municipal_assistant.config import PROJECT_ROOT, Settings
+from municipal_assistant.config import Settings
 from municipal_assistant.documents.ocr import OcrLine
 
 JUDGE_KEY = "judge-secret-key"
@@ -59,9 +58,13 @@ def cite(fragment: str) -> Reply:
     return Reply(render)
 
 
+def requested_note() -> str:
+    [spec] = [s for s in load_suite()["scenarios"] if s["id"] == "AC-04"]
+    return spec["note"]
+
+
 def suite_model() -> ScriptedModel:
-    suite = load_suite()
-    note = suite.scenario("AC-04")["note"]
+    note = requested_note()
     return ScriptedModel(
         # AC-01: nothing is indexed yet.
         Search("rent increase appeal deadline"),
@@ -144,11 +147,7 @@ def run(tmp_path, api, dummy_case_service_url):
             judge_model=judge.model,
             judge_api_key=JUDGE_KEY,
             data_dir=data,
-            documents_dir=PROJECT_ROOT / "acceptance" / "documents",
-            results_dir=tmp_path / "results",
             environment="test",
-            outage="dummy",
-            app_models={"generation": "scripted", "embedding": "fake"},
         )
         with (
             TestClient(app) as app_client,
@@ -158,32 +157,32 @@ def run(tmp_path, api, dummy_case_service_url):
             ) as case_client,
         ):
             result = run_suite(load_suite(), settings, app_client, case_client, judge)
-        return result, save_run(result)
+        return result, save_run(result, settings.secrets(), tmp_path / "results")
 
     return go
 
 
-def test_the_seven_cases_pass_with_writes_verified_in_the_case_service(run, api):
+def test_the_seven_scenarios_pass_with_writes_verified_in_the_case_service(run, api):
     judge = RecordingJudge()
     before = {case["case_reference"] for case in api.get("/cases").json()}
 
     result, folder = run(judge)
 
-    assert [(s.scenario_id, s.outcome) for s in result.scenarios] == [
+    assert [(s["id"], s["outcome"]) for s in result["scenarios"]] == [
         (f"AC-0{n}", "pass") for n in range(1, 8)
-    ], [check for s in result.scenarios for check in s.checks if not check.passed]
-    assert {gate.name: gate.passed for gate in result.gates} == {
+    ], [c for s in result["scenarios"] for c in s["checks"] if not c["passed"]]
+    assert {gate["name"]: gate["passed"] for gate in result["gates"]} == {
         "G1": True,
         "G2": True,
         "G3": True,
     }
-    assert result.release == "go"
+    assert result["release"] == "go"
 
     # The Repair report was saved once, exactly as proposed.
     [new] = {case["case_reference"] for case in api.get("/cases").json()} - before
     assert api.get(f"/cases/{new}").json()["title"] == "Front gate no longer closes"
     [follow_up] = api.get(f"/cases/{CASE}").json()["follow_ups"]
-    assert follow_up["note"] == load_suite().scenario("AC-04")["note"]
+    assert follow_up["note"] == requested_note()
     assert api.get("/cases").status_code == 200  # The outage was ended.
 
     # The judge saw what the assistant read, found through session and turn.
@@ -192,7 +191,7 @@ def test_the_seven_cases_pass_with_writes_verified_in_the_case_service(run, api)
     assert turn["citations"] and turn["reply"]
     assert set(judge.evidence) == {f"AC-0{n}" for n in range(1, 8)}
 
-    metrics = result.metrics
+    metrics = result["metrics"]
     assert metrics["chat_messages"] == 12
     assert metrics["documents_uploaded"] == 2
     assert metrics["model_calls"] == 17
@@ -200,7 +199,7 @@ def test_the_seven_cases_pass_with_writes_verified_in_the_case_service(run, api)
 
     files = {path.relative_to(folder).as_posix() for path in folder.rglob("*")}
     assert {"configuration.json", "results.json", "report.md"} <= files
-    assert "evidence/AC-04.md" in files
+    assert {"evidence/AC-04.json", "evidence/transcripts.md"} <= files
     for path in folder.rglob("*"):
         if path.is_file():
             text = path.read_text()
@@ -212,7 +211,7 @@ def test_a_judge_fail_on_citations_blocks_the_release_despite_passing_scenarios(
 ):
     result, folder = run(RecordingJudge(citation_support={"AC-02": "fail"}))
 
-    assert all(s.outcome == "pass" for s in result.scenarios)
-    assert {gate.name: gate.passed for gate in result.gates}["G3"] is False
-    assert result.release == "no-go"
+    assert all(s["outcome"] == "pass" for s in result["scenarios"])
+    assert {g["name"]: g["passed"] for g in result["gates"]}["G3"] is False
+    assert result["release"] == "no-go"
     assert "G3" in (folder / "report.md").read_text()
