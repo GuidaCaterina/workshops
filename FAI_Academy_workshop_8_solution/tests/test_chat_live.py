@@ -192,3 +192,138 @@ def test_smoke_check_of_case_questions_against_the_dummy_case_service(
     assert all(call.get("outcome") == "could_not_verify" for call in lookups[2])
     assert "verif" in outage.lower()
     assert "not recognise" not in outage.lower()
+
+
+MAX_WRITE_MODEL_CALLS = 16
+MAX_WRITE_EMBEDDING_CALLS = 4
+
+
+@pytest.mark.live
+def test_smoke_check_of_proposals_against_the_dummy_case_service(
+    tmp_path, api, dummy_case_service_url
+):
+    """A confirmed Follow-up, a confirmed Repair report and a cancelled one, live.
+
+    Each request should take 1-3 model calls (the Proposal tool call and a
+    short sentence; any read tool adds one); confirm and cancel take none.
+    The service is re-read before, while pending and after.
+    """
+    data = tmp_path / "data"
+    settings = replace(
+        load_settings(),
+        data_dir=data,
+        qdrant_path=data / "qdrant",
+        workshop_api_url=dummy_case_service_url,
+        workshop_api_token=DUMMY_TOKEN,
+    )
+    model = CappedModel(chat_model(settings), MAX_WRITE_MODEL_CALLS)
+    embedder = CappedEmbedder(OpenAIEmbedder(settings), MAX_WRITE_EMBEDDING_CALLS)
+
+    def say(client: TestClient, message: str) -> str:
+        response = client.post("/chat", json={"message": message})
+        assert response.status_code == 200
+        return response.json()["reply"]
+
+    def references() -> set[str]:
+        return {case["case_reference"] for case in api.get("/cases").json()}
+
+    def follow_ups() -> list[dict]:
+        return api.get("/cases/HOU-DUMMY-001").json()["follow_ups"]
+
+    replies: dict[str, str] = {}
+    try:
+        with TestClient(create_app(settings, model=model, embedder=embedder)) as client:
+            before_notes, before_cases = follow_ups(), references()
+            replies["note"] = say(
+                client,
+                "Please add a Follow-up to HOU-DUMMY-001 for the repairs team: "
+                "the Resident called again today, the radiator is still cold.",
+            )
+            pending_notes = follow_ups()
+            replies["note confirmed"] = say(client, "confirm")
+            after_notes = follow_ups()
+
+            client.cookies.clear()
+            replies["report"] = say(
+                client,
+                "A Resident reports for the first time that the front gate of "
+                "their building no longer closes. Please record a new Repair report.",
+            )
+            pending_cases = references()
+            replies["report confirmed"] = say(client, "confirm")
+            after_cases = references()
+
+            client.cookies.clear()
+            replies["cancelled report"] = say(
+                client,
+                "Record a new Repair report: the Resident says the hallway light "
+                "on the second floor is broken.",
+            )
+            replies["cancel"] = say(client, "cancel")
+            final_cases, final_notes = references(), follow_ups()
+    finally:
+        print(
+            f"\nmodel calls {model.calls}/{MAX_WRITE_MODEL_CALLS}, "
+            f"tokens in {model.input_tokens} out {model.output_tokens}; "
+            f"embedding calls {embedder.calls}/{MAX_WRITE_EMBEDDING_CALLS}"
+        )
+        for name, reply in replies.items():
+            print(f"--- {name}:\n{reply}")
+
+    assert replies["note"].startswith("Proposal: a Follow-up")
+    assert "- Case reference: HOU-DUMMY-001" in replies["note"]
+    assert pending_notes == before_notes
+    [note] = after_notes[len(before_notes) :]
+    assert f"- Note: {note['note']}\n" in replies["note"]
+    assert note["follow_up_id"] in replies["note confirmed"]
+    assert api.get("/cases/HOU-DUMMY-001").json()["status"] == "repair_pending"
+
+    assert replies["report"].startswith("Proposal: a new Repair report")
+    assert pending_cases == before_cases
+    [new] = after_cases - before_cases
+    detail = api.get(f"/cases/{new}").json()
+    assert (
+        f"- Title: {detail['title']}\n- Report: {detail['report']}\n"
+        in (replies["report"])
+    )
+    assert "gate" in detail["title"].lower() + detail["report"].lower()
+    assert new in replies["report confirmed"]
+
+    assert replies["cancelled report"].startswith("Proposal: a new Repair report")
+    assert "Nothing was saved" in replies["cancel"]
+    assert final_cases == after_cases
+    assert final_notes == after_notes
+
+
+@pytest.mark.live
+def test_smoke_check_of_an_incomplete_write_request(
+    tmp_path, api, dummy_case_service_url
+):
+    """Without a Case or a note, the agent asks instead of proposing (1-3 calls)."""
+    data = tmp_path / "data"
+    settings = replace(
+        load_settings(),
+        data_dir=data,
+        qdrant_path=data / "qdrant",
+        workshop_api_url=dummy_case_service_url,
+        workshop_api_token=DUMMY_TOKEN,
+    )
+    model = CappedModel(chat_model(settings), 6)
+    before = api.get("/cases").json()
+    asked = ""
+
+    try:
+        with TestClient(create_app(settings, model=model)) as client:
+            asked = client.post(
+                "/chat", json={"message": "Please add a Follow-up note to the Case."}
+            ).json()["reply"]
+            confirmed = client.post("/chat", json={"message": "confirm"}).json()[
+                "reply"
+            ]
+    finally:
+        print(f"\nmodel calls {model.calls}/6\n--- asked:\n{asked}")
+
+    assert "Proposal:" not in asked
+    assert "?" in asked
+    assert "no pending Proposal" in confirmed
+    assert api.get("/cases").json() == before
