@@ -30,7 +30,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     QDRANT_PATH=/data/qdrant \
     TIKTOKEN_CACHE_DIR=/app/tiktoken
 
-# OCR models checked against their SHA-256 (as in workshop 5) and the
+# OCR models checked against their SHA-256 (workshop 5 method) and the
 # cl100k_base tokenizer saved now, so nothing is downloaded at run time.
 RUN python -c "from municipal_assistant.documents.ocr import verify_models; verify_models()" \
     && python -c "import tiktoken; tiktoken.get_encoding('cl100k_base')"

@@ -1,0 +1,8 @@
+Delivery Pack smoke check against http://127.0.0.1:8000
+  pass  GET /health returns 200: 200
+  pass  the Case service lists Cases: 200, 2
+  pass  on the empty index the answer cannot be verified, without citations: {'reply': 'I cannot verify an answer to this in the available policy documents.', 'citations': [], 'proposal_pending': False}
+  pass  the upload returns 201, a document_id and ready: {'document_id': '43519cf980df4f859589b77e618412cc', 'status': 'ready'}
+  pass  a fresh chat names the Directorate: {'reply': 'The Directorate is responsible for the domestic water supply and distribution, including the storage tank and hot water cylinder.', 'citations': [{'document_id': '43519cf980df4f859589b77e618412cc', 'page': 1}], 'proposal_pending': False}
+  pass  the answer cites the uploaded document at page 1: [{'document_id': '43519cf980df4f859589b77e618412cc', 'page': 1}]
+Smoke check: PASS

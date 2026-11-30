@@ -41,7 +41,7 @@ def smoke_check(app: Any, cases: Any) -> list[tuple[str, bool, str]]:
     body = empty.json() if empty.status_code == 200 else {}
     step(
         "on the empty index the answer cannot be verified, without citations",
-        "verif" in body.get("reply", "").lower() and body.get("citations") == [],
+        "not verify" in body.get("reply", "").lower() and body.get("citations") == [],
         body or empty.status_code,
     )
 

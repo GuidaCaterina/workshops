@@ -328,9 +328,11 @@ uv run pytest tests/test_acceptance.py   # whole suite, scripted model, fake jud
 
 The `Dockerfile` builds the app for the DGX Spark (ARM64): Python 3.12, the
 dependencies of `uv.lock` (`uv sync --locked --no-dev`), the code and
-prompts, the three RapidOCR models packaged with `rapidocr`, checked at
-build time against their SHA-256 as in workshop 5 (`verify_models` in
-`documents/ocr.py`, also run before each OCR worker starts), and the
+prompts, the three RapidOCR models packaged with `rapidocr` (PP-OCRv6 detector and
+recogniser, not the workshop 5 ones; same classifier), checked at build
+time with the workshop 5 method against the SHA-256 of the v3.9.2 catalogue
+(`verify_models` in `documents/ocr.py`, also run before each OCR worker
+starts), and the
 `cl100k_base` tokenizer file, so OCR and chunking download nothing at run
 time. `.dockerignore` lets in only `pyproject.toml`, `uv.lock`,
 `.python-version`, `README.md` and `src/`: no `.env`, no PDF, no `data/`,
@@ -355,18 +357,23 @@ one Docker network, so the app reaches the dummy by its container name:
 inside a container `localhost` is the container itself, never the host.
 `DATA_DIR` (documents and `events.jsonl`) and `QDRANT_PATH` default to
 `/data` and `/data/qdrant` in the image: mount an empty host folder there.
-Settings come from the host `.env` at run time; the `-e` options override
-the `.env` values that differ inside the container.
+Settings come from the host `.env` at run time. Each container gets only
+the variables it needs, by name: never pass the whole `.env`, which also
+holds the judge's key.
 
 ```bash
+set -a; . ./.env; set +a
+export DATA_DIR="$(mktemp -d)"; export QDRANT_PATH="$DATA_DIR/qdrant"
 docker network create latentia
-mkdir -p /tmp/latentia-data
-docker run -d --rm --platform linux/arm64 --name dummy --network latentia -p 8001:8001 \
-  --env-file .env latentia-assistant dummy-case-service --host 0.0.0.0
-docker run -d --rm --platform linux/arm64 --name assistant --network latentia -p 8000:8000 \
-  --user "$(id -u):$(id -g)" -v /tmp/latentia-data:/data --env-file .env \
-  -e DATA_DIR=/data -e QDRANT_PATH=/data/qdrant \
-  -e WORKSHOP_API_URL=http://dummy:8001 latentia-assistant
+docker run -d --rm --platform linux/arm64 --name dummy --network latentia \
+  -p 8001:8001 -e WORKSHOP_API_TOKEN \
+  latentia-assistant dummy-case-service --host 0.0.0.0
+docker run -d --rm --platform linux/arm64 --name assistant --network latentia \
+  -p 8000:8000 --user "$(id -u):$(id -g)" -v "$DATA_DIR":/data \
+  -e OPENAI_BASE_URL -e OPENAI_API_KEY -e MODEL_NAME \
+  -e EMBEDDING_BASE_URL -e EMBEDDING_MODEL \
+  -e WORKSHOP_API_URL=http://dummy:8001 -e WORKSHOP_API_TOKEN \
+  latentia-assistant
 ```
 
 `--user` makes the files in the data folder yours, so the runner can read
@@ -379,11 +386,10 @@ day only the endpoints, model names, Case service URL and token change.
 ### Smoke check and acceptance suite against the container
 
 Both run on the same machine as the container, from this folder, with the
-host `.env` (Case service at `http://127.0.0.1:8001`) and `DATA_DIR` set
-to the mounted folder, so the runner reads the app's event log.
+host `.env` (Case service at `http://localhost:8001`) and the same shell:
+`DATA_DIR` is the mounted folder, so the runner reads the app's event log.
 
 ```bash
-export DATA_DIR=/tmp/latentia-data QDRANT_PATH=/tmp/latentia-data/qdrant
 uv run smoke-check   # the Delivery Pack smoke check, exit 0 only on PASS
 ```
 
@@ -445,7 +451,7 @@ Qwen3-Embedding-4B. Rerun the smoke check and the suite after any switch.
 | Case service | Dummy, same image: `http://dummy:8001` for the app, `http://localhost:8001` for the runner |
 | Judge | `google/gemma-4-26b-a4b-it` on OpenRouter |
 | Image contents | No PDF, index, event log or `.env`; the configured keys and token are in no layer |
-| Smoke check | **PASS**, all six checks |
+| Smoke check | **PASS**, all six checks: `acceptance/results/smoke_check_arm64.txt` |
 | Acceptance suite | **GO**, 7/7, G1-G3 hold: `acceptance/results/20261130T194620Z/` |
 
 Chat took 54.2 s for 12 messages (max 20.6 s); ingestion 28.2 s for the
@@ -453,8 +459,11 @@ native PDF and 1258.7 s for the scanned one. Two earlier runs on the
 emulated container were **NO-GO** on AC-03 because OCR timed out:
 `20261129T224305Z/` (120 s limit; the judge in `.env` was also blocked by
 the OpenRouter workspace, so nothing was graded) and `20261129T231807Z/`
-(600 s limit; the runner gave up after 900 s). Only the time limits were
-raised, never a scenario; the GO run also includes the Staff page and the
+(600 s limit; the runner gave up after 900 s). The app's logs and document record
+give the OCR timeouts. Between runs the time limits were raised and, after
+the first, the judge became Gemma (`JUDGE_MODEL=google/gemma-4-26b-a4b-it
+uv run acceptance`, needed while `.env` names a blocked model); no scenario
+changed. The GO run also includes the Staff page and the
 citation changes merged in between. In the second NO-GO the judge gave
 `pass` to AC-03 without a reply to grade: do not read G3 alone.
 
