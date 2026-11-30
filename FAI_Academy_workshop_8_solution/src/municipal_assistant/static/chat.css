@@ -8,20 +8,33 @@ button:disabled { cursor: wait; opacity: .55; }
 .app-shell { width: min(880px, calc(100% - 32px)); margin: 36px auto; }
 .topbar, .upload-panel, .conversation-panel { background: white; border: 1px solid #d7e0e2; border-radius: 16px; box-shadow: 0 8px 28px #153b4710; }
 .topbar { display: flex; justify-content: space-between; align-items: center; padding: 22px 26px; margin-bottom: 18px; }
+.brand { display: flex; align-items: center; gap: 14px; }
+.brand-crest { display: block; width: 42px; height: 50px; object-fit: contain; }
 h1, h2, h3, p { margin-top: 0; }
 h1 { margin-bottom: 0; font-size: 1.65rem; }
 .eyebrow { margin-bottom: 4px; color: #557176; text-transform: uppercase; letter-spacing: .1em; font-size: .72rem; font-weight: 750; }
 .quiet-button { color: #155d5b; background: #e7f1f0; }
 .quiet-button:hover:not(:disabled) { background: #d5e9e7; }
-.upload-panel { padding: 22px 26px 16px; margin-bottom: 18px; }
-.upload-panel h2 { margin-bottom: 4px; font-size: 1.05rem; }
-.upload-panel p { color: #627579; font-size: .92rem; margin-bottom: 14px; }
+.upload-panel { margin-bottom: 18px; overflow: hidden; }
+.upload-summary { display: flex; align-items: center; gap: 14px; min-height: 62px; padding: 15px 22px; cursor: pointer; list-style: none; }
+.upload-summary::-webkit-details-marker { display: none; }
+.upload-summary:focus-visible { outline: 3px solid #80c6be; outline-offset: -4px; }
+.upload-title { flex: 1; font-weight: 700; }
+.upload-summary-status { max-width: 58%; color: #557176; font-size: .82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upload-chevron { width: 9px; height: 9px; flex: 0 0 9px; border-right: 2px solid #557176; border-bottom: 2px solid #557176; transform: rotate(45deg) translateY(-2px); transition: transform .15s ease; }
+.upload-panel[open] .upload-chevron { transform: rotate(225deg) translate(-2px, -1px); }
+.upload-content { padding: 0 22px 17px; }
+.upload-content p { color: #627579; font-size: .92rem; margin-bottom: 14px; }
 #upload-form { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .file-picker { border: 1px solid #c9d7d9; border-radius: 9px; padding: .65rem .85rem; cursor: pointer; }
 #pdf-file { max-width: min(100%, 320px); }
 .conversation-panel { min-height: 440px; padding: 22px; }
 #transcript { display: flex; flex-direction: column; gap: 12px; max-height: 55vh; overflow: auto; padding: 4px; }
 .message { max-width: 86%; padding: 13px 16px; border-radius: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message.assistant { display: flex; align-items: flex-start; gap: 10px; max-width: 100%; padding: 0; background: transparent; }
+.assistant-avatar { flex: 0 0 36px; width: 36px; height: 42px; object-fit: contain; }
+.message-content { min-width: 0; }
+.message.assistant .message-content { max-width: min(86%, 740px); padding: 13px 16px; border-radius: 14px; background: #f0f4f4; }
 .message p { margin-bottom: 0; }
 .message p + p { margin-top: .75rem; }
 .message ul { margin: .5rem 0 0; padding-left: 1.25rem; }
@@ -29,7 +42,7 @@ h1 { margin-bottom: 0; font-size: 1.65rem; }
 .message h2, .message h3, .message h4 { margin: .65rem 0 .35rem; font-size: 1rem; }
 .message code { padding: .1rem .3rem; border-radius: 4px; background: #e0e8e8; font: .9em ui-monospace, monospace; }
 .message.user { align-self: flex-end; color: white; background: #136b68; border-bottom-right-radius: 4px; }
-.message.assistant { align-self: flex-start; background: #f0f4f4; border-bottom-left-radius: 4px; }
+.message.assistant { align-self: flex-start; }
 .message h3 { margin: 12px 0 4px; font-size: .82rem; color: #557176; }
 .citations { margin: 0; padding-left: 20px; color: #315b62; font-size: .88rem; }
 .proposal { margin: 18px 4px; padding: 17px; border: 1px solid #ddbd6e; border-left: 5px solid #cf9a23; border-radius: 10px; background: #fff9e9; }
@@ -43,4 +56,4 @@ h1 { margin-bottom: 0; font-size: 1.65rem; }
 .status.error { color: #a12f2f; }
 footer { padding: 14px 4px; color: #65787c; font-size: .82rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
-@media (max-width: 540px) { .app-shell { margin: 14px auto; } .topbar, .upload-panel, .conversation-panel { padding: 17px; } .topbar { align-items: flex-start; gap: 12px; } h1 { font-size: 1.3rem; } .message { max-width: 96%; } #pdf-file { width: 100%; } }
+@media (max-width: 540px) { .app-shell { margin: 14px auto; } .topbar, .conversation-panel { padding: 17px; } .topbar { align-items: flex-start; gap: 12px; } .upload-summary { padding: 14px 16px; gap: 10px; } .upload-content { padding: 0 16px 15px; } h1 { font-size: 1.3rem; } .message { max-width: 96%; } #pdf-file { width: 100%; } }

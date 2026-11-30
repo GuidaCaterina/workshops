@@ -4,29 +4,43 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Latentia Staff Assistant</title>
+  <link rel="icon" type="image/png" href="/static/crest.png">
   <link rel="stylesheet" href="/static/chat.css">
   <script src="/static/chat.js" defer></script>
 </head>
 <body>
   <main class="app-shell">
     <header class="topbar">
-      <div><p class="eyebrow">Principality of Latentia</p><h1>Staff assistant</h1></div>
+      <div class="brand">
+        <img class="brand-crest" src="/static/crest.png" alt="">
+        <div><p class="eyebrow">Principality of Latentia</p><h1>Staff assistant</h1></div>
+      </div>
       <button id="new-chat" class="quiet-button" type="button">New chat</button>
     </header>
 
-    <section class="upload-panel" aria-labelledby="upload-heading">
-      <div><h2 id="upload-heading">Policy documents</h2><p>Upload a PDF to make it available to the assistant.</p></div>
-      <form id="upload-form">
-        <label class="file-picker" for="pdf-file">Choose PDF</label>
-        <input id="pdf-file" name="file" type="file" accept="application/pdf,.pdf" required>
-        <button id="upload-button" type="submit">Upload</button>
-      </form>
-      <p id="upload-status" class="status" role="status" aria-live="polite"></p>
-    </section>
+    <details id="upload-panel" class="upload-panel">
+      <summary class="upload-summary">
+        <span class="upload-title">Policy documents upload</span>
+        <span id="upload-summary-status" class="upload-summary-status" role="status" aria-live="polite"></span>
+        <span class="upload-chevron" aria-hidden="true"></span>
+      </summary>
+      <div class="upload-content">
+        <p>Upload a PDF to make it available to the assistant.</p>
+        <form id="upload-form">
+          <label class="file-picker" for="pdf-file">Choose PDF</label>
+          <input id="pdf-file" name="file" type="file" accept="application/pdf,.pdf" required>
+          <button id="upload-button" type="submit">Upload</button>
+        </form>
+        <p id="upload-status" class="status" role="status" aria-live="polite"></p>
+      </div>
+    </details>
 
     <section class="conversation-panel" aria-label="Assistant conversation">
       <div id="transcript" role="log" aria-live="polite" aria-relevant="additions">
-        <article class="message assistant"><p>Welcome to Latentia. How can I help you today?</p></article>
+        <article class="message assistant">
+          <img class="assistant-avatar" src="/static/crest.png" alt="" aria-hidden="true">
+          <div class="message-content"><p>Welcome to Latentia. How can I help you today?</p></div>
+        </article>
       </div>
       <section id="proposal" class="proposal" aria-labelledby="proposal-heading" hidden>
         <div><p class="eyebrow">Decision needed</p><h2 id="proposal-heading">Pending proposal</h2></div>

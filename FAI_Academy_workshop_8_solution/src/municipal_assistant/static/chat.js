@@ -8,13 +8,23 @@ const proposalDetails = document.querySelector('#proposal-details');
 const uploadForm = document.querySelector('#upload-form');
 const uploadButton = document.querySelector('#upload-button');
 const uploadStatus = document.querySelector('#upload-status');
+const uploadSummaryStatus = document.querySelector('#upload-summary-status');
 let busy = false;
 let proposalPending = false;
 
 function addMessage(role, text, citations = []) {
   const article = document.createElement('article');
   article.className = `message ${role}`;
+  if (role === 'assistant') {
+    const avatar = document.createElement('img');
+    avatar.className = 'assistant-avatar';
+    avatar.src = '/static/crest.png';
+    avatar.alt = '';
+    avatar.setAttribute('aria-hidden', 'true');
+    article.append(avatar);
+  }
   const body = document.createElement('div');
+  body.className = 'message-content';
   if (role === 'assistant') {
     appendMarkdown(body, text);
   } else {
@@ -33,7 +43,7 @@ function addMessage(role, text, citations = []) {
       item.textContent = `${citation.document_id}, page ${citation.page}`;
       list.append(item);
     }
-    article.append(heading, list);
+    body.append(heading, list);
   }
   transcript.append(article);
   article.scrollIntoView({ block: 'nearest' });
@@ -191,6 +201,8 @@ uploadForm.addEventListener('submit', async (event) => {
   uploadButton.disabled = true;
   uploadStatus.className = 'status';
   uploadStatus.textContent = 'Uploading and indexing…';
+  uploadSummaryStatus.textContent = 'Uploading…';
+  uploadSummaryStatus.title = 'Uploading and indexing the PDF';
   try {
     const formData = new FormData();
     formData.append('file', file);
@@ -198,9 +210,13 @@ uploadForm.addEventListener('submit', async (event) => {
     const result = await response.json();
     if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'The PDF could not be processed.');
     uploadStatus.textContent = `Ready · Document ID: ${result.document_id}`;
+    uploadSummaryStatus.textContent = `Ready · ${result.document_id}`;
+    uploadSummaryStatus.title = `Ready · Document ID: ${result.document_id}`;
   } catch (error) {
     uploadStatus.textContent = error.message;
     uploadStatus.className = 'status error';
+    uploadSummaryStatus.textContent = 'Upload failed';
+    uploadSummaryStatus.title = error.message;
   } finally {
     uploadButton.disabled = false;
   }
