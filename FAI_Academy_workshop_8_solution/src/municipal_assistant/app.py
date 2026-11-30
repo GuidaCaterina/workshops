@@ -3,10 +3,13 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from functools import cache
+from pathlib import Path
 
 from agents import Agent, Model
 from fastapi import Cookie, FastAPI, File, HTTPException, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .agent import TurnContext, build_agent, chat_model
@@ -82,6 +85,12 @@ def create_app(
 
     app = FastAPI(title="Latentia Civic Assistant", lifespan=lifespan)
     app.state.settings = settings
+    static_dir = Path(__file__).parent / "static"
+    app.mount("/static", StaticFiles(directory=static_dir), name="static")
+
+    @app.get("/", include_in_schema=False)
+    def staff_page() -> FileResponse:
+        return FileResponse(static_dir / "index.html")
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -129,5 +138,19 @@ def create_app(
                 for c in result.citations
             ],
         )
+
+    @app.post("/session/reset", status_code=204)
+    def reset_session(
+        response: Response,
+        session_id: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+    ) -> Response:
+        """Forget the current chat and expire its HttpOnly session cookie."""
+        chat_service: ChatService = app.state.chat
+        chat_service.reset(session_id)
+        response.delete_cookie(
+            SESSION_COOKIE, httponly=True, samesite="lax", path="/"
+        )
+        response.status_code = 204
+        return response
 
     return app

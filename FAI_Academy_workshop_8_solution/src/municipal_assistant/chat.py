@@ -97,6 +97,10 @@ class ChatService:
         self._events = events
         self._sessions = SessionStore()
 
+    def reset(self, session_id: str | None) -> None:
+        """Discard the current chat and its pending Proposal."""
+        self._sessions.discard(session_id)
+
     async def handle(self, session_id: str | None, message: str) -> ChatResult:
         command = message.strip().lower()
         if command in COMMANDS:
