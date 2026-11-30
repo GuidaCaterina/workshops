@@ -14,6 +14,9 @@ def test_home_page_serves_staff_chat_and_upload_controls(make_client):
         script = client.get("/static/chat.js")
     assert script.status_code == 200
     assert "citation.document_id" in script.text
+    assert "result.proposal_pending" in script.text
+    assert "sendMessage('confirm')" in script.text
+    assert "sendMessage('cancel')" in script.text
 
 
 def test_session_reset_expires_cookie_and_starts_fresh_history(make_client):

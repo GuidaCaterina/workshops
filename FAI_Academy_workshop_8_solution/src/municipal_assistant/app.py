@@ -37,6 +37,7 @@ class Citation(BaseModel):
 class ChatResponse(BaseModel):
     reply: str
     citations: list[Citation]
+    proposal_pending: bool
 
 
 def create_app(
@@ -137,6 +138,7 @@ def create_app(
                 Citation(document_id=c.document_id, page=c.page)
                 for c in result.citations
             ],
+            proposal_pending=result.proposal_pending,
         )
 
     @app.post("/session/reset", status_code=204)

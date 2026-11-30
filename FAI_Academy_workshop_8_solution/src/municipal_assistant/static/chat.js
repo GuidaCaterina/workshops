@@ -56,13 +56,14 @@ async function sendMessage(message) {
     const result = await response.json();
     if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'The assistant could not complete this turn.');
     addMessage('assistant', result.reply, result.citations || []);
-    const isProposal = result.reply.startsWith('Proposal:') && result.reply.includes('Reply confirm to save it');
-    const stillPending = result.reply.startsWith('A Proposal is still pending:');
-    if (isProposal) {
-      proposalPending = true;
-      proposalDetails.textContent = result.reply;
-    } else if (!stillPending) {
-      proposalPending = false;
+    proposalPending = result.proposal_pending;
+    if (proposalPending) {
+      if (result.reply.includes('Proposal:')) {
+        proposalDetails.textContent = result.reply;
+      } else if (!proposalDetails.textContent) {
+        proposalDetails.textContent = 'A proposal is pending in this chat. Confirm to save it or cancel to discard it.';
+      }
+    } else {
       proposalDetails.textContent = '';
     }
     proposal.hidden = !proposalPending;

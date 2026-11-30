@@ -86,8 +86,10 @@ contenere testo che l’assistente non ha visto.
 
 Insieme ai chunk passa al judge la richiesta originale,
 la risposta, le citazioni e il comportamento atteso.
-La risposta pubblica di `POST /chat` resta quella del
-contratto: solo `reply` e `citations`.
+La risposta pubblica di `POST /chat` contiene `reply`, `citations` e
+`proposal_pending`, booleano che indica se la sessione ha una proposta
+in attesa. Il runner continua a valutare risposta e citazioni, non lo
+stato dell'interfaccia.
 
 ## Verificare le scritture, non solo le risposte
 
