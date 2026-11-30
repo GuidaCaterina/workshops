@@ -9,6 +9,7 @@ PDFs are generated here.
 import json
 from collections.abc import Callable
 
+import pytest
 from agents import Model, ModelResponse, Usage
 from fastapi.testclient import TestClient
 from openai.types.responses import (
@@ -382,3 +383,97 @@ def test_trimming_reduces_what_the_agent_sees_but_keeps_the_saved_history(
         "Question 3",
         "Question 4",
     ]
+
+
+def test_ranges_after_two_searches_become_verified_page_citations(
+    make_client, tmp_path
+):
+    model = ScriptedModel(
+        Search("repair responsibilities"),
+        Search("water supply"),
+        Reply("The policy supports these statements [1-5, 7-8]."),
+    )
+    with make_client(model) as client:
+        for n in range(5):
+            upload(
+                client,
+                native_pdf((f"Policy {n}", f"Directorate repair responsibility {n}.")),
+            )
+        body = client.post("/chat", json={"message": WATER_QUESTION}).json()
+
+    [event] = read_events(tmp_path)
+    searches = event["tool_calls"]
+    assert [len(call["chunks"]) for call in searches] == [5, 5]
+    passages = [chunk for call in searches for chunk in call["chunks"]]
+    expected = []
+    for number in [1, 2, 3, 4, 5, 7, 8]:
+        chunk = passages[number - 1]
+        citation = {"document_id": chunk["document_id"], "page": chunk["pages"][0]}
+        if citation not in expected:
+            expected.append(citation)
+    assert body == {
+        "reply": "The policy supports these statements.",
+        "citations": expected,
+    }
+    assert event["errors"] == []
+
+
+@pytest.mark.parametrize(
+    "marker",
+    [
+        "[1]",
+        "[1, 2]",
+        "[1-2]",
+        "[1-2, 2]",
+        "[ 1 - 2 , 1 ]",
+    ],
+)
+def test_supported_citation_formats_preserve_text_labels_and_years(make_client, marker):
+    model = ScriptedModel(
+        Search("water"),
+        Search("water"),
+        Reply(
+            f"Policy [2024] supports the answer {marker}. Case facts [Case service]."
+        ),
+    )
+    with make_client(model) as client:
+        document_id = upload(client, RESPONSIBILITIES_PDF).json()["document_id"]
+        body = client.post("/chat", json={"message": WATER_QUESTION}).json()
+    assert body == {
+        "reply": "Policy [2024] supports the answer. Case facts [Case service].",
+        "citations": [{"document_id": document_id, "page": 1}],
+    }
+
+
+@pytest.mark.parametrize(
+    "marker",
+    [
+        "[2-1]",
+        "[1-3]",
+        "[0]",
+        "[100]",
+        "[1-1000000]",
+        "[1-]",
+        "[1,,2]",
+        "[1;2]",
+        "[-1]",
+        "[1–2]",
+    ],
+)
+def test_bad_numeric_citations_are_logged_and_no_partial_answer_is_released(
+    make_client,
+    tmp_path,
+    marker,
+):
+    model = ScriptedModel(
+        Search("water"),
+        Search("water"),
+        Reply(f"Claim that must not be released [1]. Another claim {marker}."),
+    )
+    with make_client(model) as client:
+        upload(client, RESPONSIBILITIES_PDF)
+        body = client.post("/chat", json={"message": WATER_QUESTION}).json()
+    assert body["citations"] == []
+    assert "Claim that must not be released" not in body["reply"]
+    [event] = read_events(tmp_path)
+    assert any(error.startswith("invalid_citation:") for error in event["errors"])
