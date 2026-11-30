@@ -48,7 +48,7 @@ def create_app(
     model: Model | None = None,
 ) -> FastAPI:
     settings = settings or load_settings()
-    ocr = ocr_engine or RapidOcrEngine()
+    ocr = ocr_engine or RapidOcrEngine(settings.ocr_timeout_seconds)
     embeddings = embedder or OpenAIEmbedder(settings)
 
     @cache

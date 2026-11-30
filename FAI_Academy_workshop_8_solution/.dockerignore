@@ -1,0 +1,8 @@
+# Only what the image needs: no .env, PDFs, data, index or results.
+*
+!pyproject.toml
+!uv.lock
+!.python-version
+!README.md
+!src/
+**/__pycache__

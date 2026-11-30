@@ -17,7 +17,13 @@ from fastapi.testclient import TestClient
 from municipal_assistant.app import create_app
 from municipal_assistant.config import Settings, load_settings
 from municipal_assistant.documents.embeddings import OpenAIEmbedder
-from municipal_assistant.documents.ocr import OcrLine, RapidOcrEngine
+from municipal_assistant.documents.ocr import (
+    MODELS_DIR,
+    OcrError,
+    OcrLine,
+    RapidOcrEngine,
+    verify_models,
+)
 
 DIMENSIONS = 64
 
@@ -347,6 +353,20 @@ def test_new_scanned_table_on_next_page_keeps_its_own_header(make_client):
     tables = {hit.pages[0]: hit.text for hit in hits if "| --- |" in hit.text}
     assert "| Day | Opens | Closes |" in tables[2]
     assert "Material" not in tables[2]
+
+
+def test_packaged_ocr_models_match_their_sha256():
+    verify_models()
+
+
+def test_a_missing_or_altered_ocr_model_is_refused(tmp_path):
+    for path in MODELS_DIR.glob("*.onnx"):
+        (tmp_path / path.name).write_bytes(path.read_bytes())
+    (tmp_path / "PP-OCRv6_rec_small.onnx").write_bytes(b"not the model")
+    (tmp_path / "ch_ppocr_mobile_v2.0_cls_mobile.onnx").unlink()
+
+    with pytest.raises(OcrError, match="PP-OCRv6_rec_small.*ch_ppocr_mobile"):
+        verify_models(tmp_path)
 
 
 @pytest.mark.live

@@ -3,11 +3,16 @@
 Adapted from the workshop 5 ``ocr_backend.py``: the engine is imported only
 inside a ``spawn`` worker, which works offline and is terminated on timeout
 or error before one retry. Unlike workshop 5, the models are the ones
-packaged with ``rapidocr`` itself, so no separate download step is needed.
+packaged with ``rapidocr`` itself, so no separate download step is needed;
+as in workshop 5, ``verify_models`` checks them against the SHA-256 of the
+official v3.9.2 catalogue (``rapidocr/default_models.yaml``).
 """
 
+import hashlib
+import importlib.util
 import multiprocessing
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 
 TIMEOUT_SECONDS = 120
@@ -22,6 +27,22 @@ ENGINE_PARAMETERS = {
     "EngineConfig.onnxruntime.use_cuda": False,
     "EngineConfig.onnxruntime.use_dml": False,
 }
+
+# The detector, recogniser and orientation classifier RapidOCR uses by default.
+MODEL_SHA256 = {
+    "PP-OCRv6_det_small.onnx": (
+        "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f"
+    ),
+    "PP-OCRv6_rec_small.onnx": (
+        "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884"
+    ),
+    "ch_ppocr_mobile_v2.0_cls_mobile.onnx": (
+        "e47acedf663230f8863ff1ab0e64dd2d82b838fceb5957146dab185a89d6215c"
+    ),
+}
+_spec = importlib.util.find_spec("rapidocr")
+assert _spec is not None and _spec.origin is not None
+MODELS_DIR = Path(_spec.origin).parent / "models"
 
 
 @dataclass(frozen=True)
@@ -49,6 +70,20 @@ class OcrEngine(Protocol):
 
 class OcrError(RuntimeError):
     """Raised when OCR fails or times out, after the retry."""
+
+
+def verify_models(models_dir: Path = MODELS_DIR) -> None:
+    """Raise ``OcrError`` naming every OCR model that is missing or altered."""
+    bad = [
+        name
+        for name, digest in MODEL_SHA256.items()
+        if not (models_dir / name).is_file()
+        or hashlib.sha256((models_dir / name).read_bytes()).hexdigest() != digest
+    ]
+    if bad:
+        raise OcrError(
+            f"OCR models missing or altered in {models_dir}: {', '.join(bad)}"
+        )
 
 
 def _worker(connection, params) -> None:
@@ -95,7 +130,8 @@ def _bounds(quad: list[list[float]]) -> tuple[float, float, float, float]:
 class RapidOcrEngine:
     """One reused worker; a timeout or an error terminates it before the retry."""
 
-    def __init__(self):
+    def __init__(self, timeout_seconds: float = TIMEOUT_SECONDS):
+        self.timeout_seconds = timeout_seconds
         self._process = None
         self._connection = None
 
@@ -117,6 +153,7 @@ class RapidOcrEngine:
         return [OcrLine(text, box) for text, box in self._receive("OCR")["lines"]]
 
     def _start(self) -> None:
+        verify_models()  # As in workshop 5: never run on unverified models.
         context = multiprocessing.get_context("spawn")
         self._connection, child = context.Pipe()
         self._process = context.Process(
@@ -128,8 +165,8 @@ class RapidOcrEngine:
 
     def _receive(self, step: str) -> dict:
         assert self._connection is not None
-        if not self._connection.poll(TIMEOUT_SECONDS):
-            raise OcrError(f"{step} timed out after {TIMEOUT_SECONDS} seconds")
+        if not self._connection.poll(self.timeout_seconds):
+            raise OcrError(f"{step} timed out after {self.timeout_seconds:g} seconds")
         response = self._connection.recv()
         if not response["ok"]:
             raise OcrError(response["error"])

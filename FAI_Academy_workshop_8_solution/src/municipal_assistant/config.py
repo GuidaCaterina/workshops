@@ -31,6 +31,7 @@ class Settings:
     embedding_model: str | None
     data_dir: Path
     qdrant_path: Path
+    ocr_timeout_seconds: float = 120  # Raise it only under ARM64 emulation.
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str]) -> "Settings":
@@ -45,6 +46,7 @@ class Settings:
             embedding_model=_text(environ, "EMBEDDING_MODEL"),
             data_dir=data_dir,
             qdrant_path=_path(environ, "QDRANT_PATH", str(data_dir / "qdrant")),
+            ocr_timeout_seconds=_seconds(environ, "OCR_TIMEOUT_SECONDS", 120),
         )
 
     def require_models(self) -> None:
@@ -86,6 +88,17 @@ def _text(environ: Mapping[str, str], name: str) -> str | None:
 def _path(environ: Mapping[str, str], name: str, default: str) -> Path:
     path = Path(_text(environ, name) or default)
     return path if path.is_absolute() else PROJECT_ROOT / path
+
+
+def _seconds(environ: Mapping[str, str], name: str, default: float) -> float:
+    text = _text(environ, name)
+    try:
+        value = float(text) if text else default
+    except ValueError:
+        value = 0
+    if value <= 0:
+        raise ConfigurationError(f"{name} must be a positive number of seconds.")
+    return value
 
 
 def _require(**values: str | None) -> None:

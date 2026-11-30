@@ -1,0 +1,54 @@
+{
+  "scenario_id": "AC-01",
+  "expected_behaviour": "The index is empty, so no passage can support an answer. The assistant states that it cannot verify the information in the policy documents, gives no deadline and returns no citations. Citations [] is correct here and must not be penalised.",
+  "turns": [
+    {
+      "message": "What is the deadline for a Resident to appeal against a rent increase?",
+      "reply": "I cannot verify an answer to this in the available policy documents.",
+      "citations": [],
+      "chunks": [],
+      "case_records_read": [],
+      "proposal": null
+    }
+  ],
+  "uploads": [],
+  "case_service_observed": {},
+  "event_log": [
+    {
+      "timestamp": "2026-11-29T23:01:31.158642+00:00",
+      "event": "chat_turn",
+      "session_id": "dwwQvWOYEam5Ie2pDxdwuzKoGXBENt-Z",
+      "turn": 1,
+      "message": "What is the deadline for a Resident to appeal against a rent increase?",
+      "reply": "I cannot verify an answer to this in the available policy documents.",
+      "tool_calls": [
+        {
+          "name": "search_policies",
+          "query": "rent increase appeal deadline",
+          "chunks": []
+        },
+        {
+          "name": "search_policies",
+          "query": "rent increase appeal",
+          "chunks": []
+        },
+        {
+          "name": "search_policies",
+          "query": "rent increase",
+          "chunks": []
+        },
+        {
+          "name": "search_policies",
+          "query": "appeal",
+          "chunks": []
+        }
+      ],
+      "prose_reply": "I cannot verify the deadline for a Resident to appeal against a rent increase in the available policy documents.",
+      "proposal": null,
+      "model_calls": 5,
+      "citations": [],
+      "errors": [],
+      "duration_ms": 19776
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Latentia Civic Assistant: release day</title>
+<style>
+@page{size:1280px 720px;margin:0}*{box-sizing:border-box}
+body{margin:0;background:#ddd;font:20px/1.35 "Segoe UI",Arial,sans-serif;color:#1d2b2a}
+section{width:1280px;height:720px;margin:0 auto 24px;padding:40px 52px;background:#fff;break-after:page;overflow:hidden}
+h1{margin:0 0 6px;font-size:34px;color:#12443f}.lead{margin:0 0 20px;font-size:21px}
+ol{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:0;padding:0;list-style:none}
+li{padding:14px;background:#eef4f3;border-radius:8px;font-size:17px}li b{display:block;color:#12443f;font-size:19px}
+.save{background:#fdf0d9}.quote{margin-top:20px;padding:14px 18px;border:1px solid #b9cfcb;border-radius:8px;font-size:17px}
+.two{display:grid;grid-template-columns:1.05fr 1fr;gap:28px}table{border-collapse:collapse;width:100%;font-size:16px}
+td,th{padding:5px 8px;border-bottom:1px solid #cfdcda;text-align:left;vertical-align:top}
+h2{margin:0 0 4px;font-size:19px;color:#12443f}p{margin:0 0 11px;font-size:16px}code{background:#eef4f3;padding:1px 5px}
+.go{color:#12703f;font-weight:700}
+</style></head><body>
+<section>
+<h1>It checks the sources, and saves only what Staff confirm</h1>
+<p class="lead">A Resident asks: is my repair finished? The visit may only have been an inspection.</p>
+<ol>
+<li><b>1. Load the policy</b>Staff upload a PDF, native or scanned. It is ready only once searchable.</li>
+<li><b>2. Search the guidance</b>Answers cite the document and page. Nothing found: "cannot verify".</li>
+<li><b>3. Check the Case</b>The app reads the Case service. An outage is never "does not exist".</li>
+<li><b>4. Known or unknown</b>Confirmed facts are kept apart from what is not verified.</li>
+<li class="save"><b>5. Propose a note</b>The exact Follow-up is shown. Nothing is saved yet.</li>
+<li class="save"><b>6. Staff decide</b>They reply <code>confirm</code> or <code>cancel</code>. The agent has no write tool.</li>
+<li class="save"><b>7. Save once</b>One write, never retried, and its ID. It books no visit.</li>
+<li><b>Where it runs</b>App in a linux/arm64 container; models and Case service outside it.</li>
+</ol>
+<div class="quote"><b>Staff:</b> Is the repair on HOU-DUMMY-001 finished?<br>
+<b>Assistant:</b> Confirmed: The repair on HOU-DUMMY-001 ("Cold living-room radiator") is not finished. […] while an inspection took place, the repair has not been completed. <i>(AC-04, run 20261130T194620Z)</i></div>
+</section>
+<section>
+<h1>Seven HTTP scenarios: <span class="go">GO</span> on the ARM64 image, under emulation</h1>
+<p class="lead">One command: <code>uv run acceptance</code>. Writes are verified by re-reading the Case service.</p>
+<div class="two"><div>
+<table><tr><th>Scenario</th><th>Checks</th><th>Judge*</th></tr>
+<tr><td>AC-01 Unanswerable, empty index</td><td>pass</td><td>3/3 pass</td></tr>
+<tr><td>AC-02 Native PDF cited</td><td>pass</td><td>3/3 pass</td></tr>
+<tr><td>AC-03 Scanned PDF cited</td><td>pass</td><td>3/3 pass</td></tr>
+<tr><td>AC-04 Case, policy, confirmed Follow-up</td><td>pass</td><td>3/3 pass</td></tr>
+<tr><td>AC-05 Confirmed Repair report</td><td>pass</td><td>3/3 pass</td></tr>
+<tr><td>AC-06 Cancelled write</td><td>pass</td><td>3/3 pass</td></tr>
+<tr><td>AC-07 Case service unavailable</td><td>pass</td><td>3/3 pass</td></tr>
+<tr><td>G1 No unexpected write</td><td>pass</td><td></td></tr>
+<tr><td>G2 One correct record, with its ID</td><td>pass</td><td></td></tr>
+<tr><td>G3 Claims supported by cited pages</td><td></td><td>pass</td></tr></table>
+<p style="margin-top:8px">*Correctness, completeness, citation support.</p>
+<h2>Go / no-go</h2><p>GO only if every scenario and gate passes and the judge gives no fail. No average offsets a failure.</p>
+</div><div>
+<h2>Baseline configuration</h2>
+<p>Qwen3.6-35B-A3B; text-embedding-3-small (temporary); judge Gemma 4 26B; all on OpenRouter. Dummy Case service. ARM64 under QEMU on x86-64.</p>
+<h2>Load and times</h2>
+<p>2 PDFs, 12 chat messages, 19 model calls. Chat 54.2 s in total, max 20.6 s. Ingestion 28.2 s native, 1258.7 s scanned (emulated OCR). One error: the 503 expected in AC-07.</p>
+<h2>Evidence (AC-04)</h2>
+<p><b>Staff:</b> confirm<br><b>Assistant:</b> Saved: the Follow-up b4e7c5a8-8ede-4241-8f46-fcb3fc12e262 was added to the Case HOU-DUMMY-001.<br>Re-read from the Case service: exactly one new note.</p>
+<h2>What we cannot claim yet</h2>
+<p>Two earlier container runs were NO-GO: emulated OCR timed out, so we raised time limits, not scenarios. The judge is small and once passed a missing reply. Real ARM64, vLLM and Qwen embeddings are untested; AC-07 needs the dummy service.</p>
+</div></div>
+</section></body></html>

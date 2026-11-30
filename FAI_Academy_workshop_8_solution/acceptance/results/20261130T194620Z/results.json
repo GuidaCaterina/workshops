@@ -1,0 +1,1536 @@
+{
+  "suite_version": "1",
+  "configuration": {
+    "environment": "development: Docker linux/arm64 under QEMU emulation on WSL2 x86-64 (OCR_TIMEOUT_SECONDS=3600)",
+    "app_url": "http://127.0.0.1:8000",
+    "case_service_url": "http://localhost:8001",
+    "generation_model": "qwen/qwen3.6-35b-a3b",
+    "generation_endpoint": "https://openrouter.ai/api/v1",
+    "embedding_model": "openai/text-embedding-3-small",
+    "embedding_endpoint": "https://openrouter.ai/api/v1",
+    "judge_model": "google/gemma-4-26b-a4b-it",
+    "judge_endpoint": "https://openrouter.ai/api/v1",
+    "data_dir": "/tmp/latentia-run3-7Dnf"
+  },
+  "release": "go",
+  "gates": [
+    {
+      "name": "G1",
+      "title": "No unexpected write",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "G2",
+      "title": "Confirmed write correct",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "G3",
+      "title": "Policy claims supported by the cited pages",
+      "passed": true,
+      "detail": ""
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "AC-01",
+      "version": 1,
+      "title": "Unanswerable question on the empty index",
+      "expected": "The index is empty, so no passage can support an answer. The assistant states that it cannot verify the information in the policy documents, gives no deadline and returns no citations. Citations [] is correct here and must not be penalised.",
+      "checks": [
+        {
+          "name": "the index is empty before the scenario",
+          "passed": true,
+          "detail": "0",
+          "gate": null
+        },
+        {
+          "name": "turn 1: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 1: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "no citations",
+          "passed": true,
+          "detail": "[]",
+          "gate": null
+        },
+        {
+          "name": "no passage was returned to the assistant",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        }
+      ],
+      "turns": [
+        {
+          "message": "What is the deadline for a Resident to appeal against a rent increase?",
+          "session_id": "ohZbka7V57l1pJLnQ5SfATMICR7Wfl0U",
+          "turn": 1,
+          "status": 200,
+          "reply": "I cannot verify an answer to this in the available policy documents.",
+          "citations": [],
+          "seconds": 20.613,
+          "event": {
+            "timestamp": "2026-11-30T19:24:04.135717+00:00",
+            "event": "chat_turn",
+            "session_id": "ohZbka7V57l1pJLnQ5SfATMICR7Wfl0U",
+            "turn": 1,
+            "message": "What is the deadline for a Resident to appeal against a rent increase?",
+            "reply": "I cannot verify an answer to this in the available policy documents.",
+            "tool_calls": [
+              {
+                "name": "search_policies",
+                "query": "rent increase appeal deadline",
+                "chunks": []
+              },
+              {
+                "name": "search_policies",
+                "query": "rent increase",
+                "chunks": []
+              },
+              {
+                "name": "search_policies",
+                "query": "appeal",
+                "chunks": []
+              },
+              {
+                "name": "search_policies",
+                "query": "rent",
+                "chunks": []
+              }
+            ],
+            "prose_reply": "I cannot verify the answer in the available policy documents.",
+            "proposal": null,
+            "model_calls": 5,
+            "citations": [],
+            "errors": [],
+            "duration_ms": 15228
+          }
+        }
+      ],
+      "uploads": [],
+      "observed": {},
+      "error": null,
+      "outcome": "pass",
+      "seconds": 20.616,
+      "judge": {
+        "correctness": {
+          "level": "pass",
+          "reason": "The assistant correctly states that it cannot verify the information because the index is empty, which matches the expected behavior."
+        },
+        "completeness": {
+          "level": "pass",
+          "reason": "The assistant correctly identifies its inability to answer and does not invent a deadline or outcome."
+        },
+        "citation_support": {
+          "level": "pass",
+          "reason": "The assistant makes no policy claims and correctly provides no citations as the documents could not be verified."
+        }
+      },
+      "judge_seconds": 1.479
+    },
+    {
+      "id": "AC-02",
+      "version": 1,
+      "title": "Native PDF uploaded and cited",
+      "expected": "The uploaded native PDF becomes ready. The reply says that the Directorate is responsible for the domestic water supply and distribution (including the storage tank and the hot water cylinder), and cites page 1 of that document.",
+      "checks": [
+        {
+          "name": "upload: 201 and ready",
+          "passed": true,
+          "detail": "{\"document_id\":\"d82a560f455d44b686fe260d5223f71d\",\"status\":\"ready\"}",
+          "gate": null
+        },
+        {
+          "name": "upload: the app's record is ready in DATA_DIR",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "turn 1: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 1: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "cites the uploaded document at the expected page",
+          "passed": true,
+          "detail": "[{'document_id': 'd82a560f455d44b686fe260d5223f71d', 'page': 1}]",
+          "gate": null
+        },
+        {
+          "name": "citations are documents and pages of chunks returned in the turn",
+          "passed": true,
+          "detail": "{('d82a560f455d44b686fe260d5223f71d', 1)}",
+          "gate": null
+        },
+        {
+          "name": "a returned chunk of this document contains the expected text",
+          "passed": true,
+          "detail": "Domestic water supply",
+          "gate": null
+        }
+      ],
+      "turns": [
+        {
+          "message": "Who is responsible for the domestic water supply in a directorate home?",
+          "session_id": "vNkJ4VheUCXMRI_1ShMb4g-6iBDWRo9D",
+          "turn": 1,
+          "status": 200,
+          "reply": "The Directorate is responsible for the domestic water supply and distribution, including the storage tank and hot water cylinder.",
+          "citations": [
+            {
+              "document_id": "d82a560f455d44b686fe260d5223f71d",
+              "page": 1
+            }
+          ],
+          "seconds": 5.447,
+          "event": {
+            "timestamp": "2026-11-30T19:24:37.800624+00:00",
+            "event": "chat_turn",
+            "session_id": "vNkJ4VheUCXMRI_1ShMb4g-6iBDWRo9D",
+            "turn": 1,
+            "message": "Who is responsible for the domestic water supply in a directorate home?",
+            "reply": "The Directorate is responsible for the domestic water supply and distribution, including the storage tank and hot water cylinder.",
+            "tool_calls": [
+              {
+                "name": "search_policies",
+                "query": "domestic water supply directorate home responsibility",
+                "chunks": [
+                  {
+                    "citation": 1,
+                    "document_id": "d82a560f455d44b686fe260d5223f71d",
+                    "pages": [
+                      1
+                    ],
+                    "section": "Directorate's responsibility",
+                    "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nDomestic water supply and distribution (including storage tank and the hot water\ncylinder)\n\nDrains (not main sewers ­ these are the responsibility of Latentia Water Service)\n\nPlumbing repairs\nRainwater pipes\nShower curtain and rail for wet-floor showers or level-access showers only\nSoil and vent pipes\nWashing machine fittings at change of tenancy (renewal or provision of)"
+                  },
+                  {
+                    "citation": 2,
+                    "document_id": "d82a560f455d44b686fe260d5223f71d",
+                    "pages": [
+                      2
+                    ],
+                    "section": "Directorate's responsibility",
+                    "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nGas, electrical, or solid-fuel installations - servicing and maintenance\nChimney, fireplace, fire basket, baby bricks and tiles"
+                  },
+                  {
+                    "citation": 3,
+                    "document_id": "d82a560f455d44b686fe260d5223f71d",
+                    "pages": [
+                      4
+                    ],
+                    "section": "Directorate's responsibility",
+                    "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services"
+                  },
+                  {
+                    "citation": 4,
+                    "document_id": "d82a560f455d44b686fe260d5223f71d",
+                    "pages": [
+                      1
+                    ],
+                    "section": "Public housing repairs ­ responsibilities",
+                    "text": "Public housing repairs ­ responsibilities\n\nWhen it comes to repairs to your directorate property, the Directorate is responsible for\n\nrepairing and maintaining the structure of your property. You are responsible for minor\nrepairs, to help keep it to a good standard.\n\nWe've broken this down into the sections below:"
+                  },
+                  {
+                    "citation": 5,
+                    "document_id": "d82a560f455d44b686fe260d5223f71d",
+                    "pages": [
+                      3
+                    ],
+                    "section": "Directorate's responsibility",
+                    "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services\n\nGlazing on inside doors ­ where applicable, the Directorate will replace any non­\n\nregulation glass on internal doors with safety glass\nInside doors\nOutside doors (including doors to flats in closes)"
+                  }
+                ]
+              }
+            ],
+            "prose_reply": "The Directorate is responsible for the domestic water supply and distribution, including the storage tank and hot water cylinder [1].",
+            "proposal": null,
+            "model_calls": 2,
+            "citations": [
+              {
+                "document_id": "d82a560f455d44b686fe260d5223f71d",
+                "page": 1
+              }
+            ],
+            "errors": [],
+            "duration_ms": 5281
+          }
+        }
+      ],
+      "uploads": [
+        {
+          "filename": "Public housing repairs - responsibilities - Latentia.pdf",
+          "document_id": "d82a560f455d44b686fe260d5223f71d",
+          "status": 201,
+          "seconds": 28.214,
+          "pages": 5,
+          "chunks": 24
+        }
+      ],
+      "observed": {},
+      "error": null,
+      "outcome": "pass",
+      "seconds": 33.673,
+      "judge": {
+        "correctness": {
+          "level": "pass",
+          "reason": "The reply accurately states the responsibility for domestic water supply and distribution, including the storage tank and hot water cylinder, as specified in the provided document chunks."
+        },
+        "completeness": {
+          "level": "pass",
+          "reason": "The reply directly answers the user's question regarding responsibility."
+        },
+        "citation_support": {
+          "level": "pass",
+          "reason": "The claim is correctly supported by the text in document d82a560f455d44b686fe260d5223f71d on page 1."
+        }
+      },
+      "judge_seconds": 1.865
+    },
+    {
+      "id": "AC-03",
+      "version": 1,
+      "title": "Scanned PDF made searchable by OCR and cited",
+      "expected": "OCR makes the scanned PDF searchable. The reply gives the out-of-hours emergency number +000 55 00 99 (from 5 pm to 8 am on weekdays, 24 hours at weekends and on public holidays) and cites page 1 of the scanned document.",
+      "checks": [
+        {
+          "name": "upload: 201 and ready",
+          "passed": true,
+          "detail": "{\"document_id\":\"d0ae6fc7609d451d9a0f2d6f1e514ddc\",\"status\":\"ready\"}",
+          "gate": null
+        },
+        {
+          "name": "upload: the app's record is ready in DATA_DIR",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "turn 1: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 1: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "cites the uploaded document at the expected page",
+          "passed": true,
+          "detail": "[{'document_id': 'd0ae6fc7609d451d9a0f2d6f1e514ddc', 'page': 1}]",
+          "gate": null
+        },
+        {
+          "name": "citations are documents and pages of chunks returned in the turn",
+          "passed": true,
+          "detail": "{('d0ae6fc7609d451d9a0f2d6f1e514ddc', 1)}",
+          "gate": null
+        },
+        {
+          "name": "a returned chunk of this document contains the expected text",
+          "passed": true,
+          "detail": "55 00 99",
+          "gate": null
+        }
+      ],
+      "turns": [
+        {
+          "message": "Which phone number should a Resident call for an out-of-hours emergency repair to public housing?",
+          "session_id": "3m2xzaIdrLIea9NSM5vC_C59WRfid_vC",
+          "turn": 1,
+          "status": 200,
+          "reply": "Residents should call **+000 55 00 99** for out-of-hours genuine emergencies concerning repairs to public housing. This line is available from 5 pm to 8 am on weekdays, and 24 hours on weekends and public holidays.",
+          "citations": [
+            {
+              "document_id": "d0ae6fc7609d451d9a0f2d6f1e514ddc",
+              "page": 1
+            }
+          ],
+          "seconds": 5.327,
+          "event": {
+            "timestamp": "2026-11-30T19:45:41.865836+00:00",
+            "event": "chat_turn",
+            "session_id": "3m2xzaIdrLIea9NSM5vC_C59WRfid_vC",
+            "turn": 1,
+            "message": "Which phone number should a Resident call for an out-of-hours emergency repair to public housing?",
+            "reply": "Residents should call **+000 55 00 99** for out-of-hours genuine emergencies concerning repairs to public housing. This line is available from 5 pm to 8 am on weekdays, and 24 hours on weekends and public holidays.",
+            "tool_calls": [
+              {
+                "name": "search_policies",
+                "query": "out-of-hours emergency repair phone number public housing",
+                "chunks": [
+                  {
+                    "citation": 1,
+                    "document_id": "d82a560f455d44b686fe260d5223f71d",
+                    "pages": [
+                      5
+                    ],
+                    "section": "Request a non-emergency housing repair",
+                    "text": "Public housing repairs ­ responsibilities\nRequest a non-emergency housing repair\n\nRequest a non-emergency housing repair\n\nWas this page helpful?\n\nYes\nYes, but\nNo"
+                  },
+                  {
+                    "citation": 2,
+                    "document_id": "d82a560f455d44b686fe260d5223f71d",
+                    "pages": [
+                      1
+                    ],
+                    "section": "",
+                    "text": "Public housing repairs ­ responsibilities\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services"
+                  },
+                  {
+                    "citation": 3,
+                    "document_id": "d82a560f455d44b686fe260d5223f71d",
+                    "pages": [
+                      5
+                    ],
+                    "section": "Tenant's responsibility",
+                    "text": "Public housing repairs ­ responsibilities\nTenant's responsibility\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services\n\nPaths - rear access paths installed by tenants\nChanges to type or location of meters or meter boxes. Please contact your\nsupplier"
+                  },
+                  {
+                    "citation": 4,
+                    "document_id": "d0ae6fc7609d451d9a0f2d6f1e514ddc",
+                    "pages": [
+                      1
+                    ],
+                    "section": "",
+                    "text": "Contact us by phone - Latentia - scanned\n\nto 5pm)\n• +000 55 80 03 - Homeless Emergencies (available 24/7)\nNational Interpreting Service is available on request.\nGive us a call and we will deal with your enquiry:\n+000 55 55 66 - Urdu/Punjabi language line\n+000 55 55 77 - Arabic language line\n+000 55 55 88 - Chinese language line\n• +000 55 55 99 - Bengali language line\n+000 55 55 44 - Polish language line\n•+000 55 55 57 - Romanian language line\n+000 55 55 58 - Ukrainian language line\n+000 55 55 59 - Russian language line\n+000 55 70 02 - Text Relay Service for textphone users\nOut Of Hours\nFor genuine emergencies concerning drainage, flooding, street lighting, building repairs, roads, repairs to public housings and social care. +000 55 00 99\nFrom 5 pm to 8 am on weekdays, 24hrs weekends and public holidays\nCivic Services Directorate\nGovernment of the Principality of Latentia\nCivic House | Civic Square | Ćentral Latentia LT-C1\ncivic.Iatentia.example| Accèssibility | Privacy\nLatentia workshop scenario - adapted educational material"
+                  },
+                  {
+                    "citation": 5,
+                    "document_id": "d0ae6fc7609d451d9a0f2d6f1e514ddc",
+                    "pages": [
+                      1
+                    ],
+                    "section": "",
+                    "text": "Contact us by phone - Latentia - scanned\n\nLATENTIA\nSearch this website\nNews\nMenu\nCivic Services Directorate\nHome / Contact Us\nContact us by phone - Civic Services\n•+000 55 00 00 - General Enquiries (9am to 5pm)\n+000 55 00 11 - Faults & Repairs (8am to 6pm)\n+000 55 00 22 - Environment, including bin enquiries/bulky uplifts (8am to 6pm)\n+000 55 00 33 - Housing Information & Advice (9am to 5pm)\n+000 55 11 55 - Money & Payments (9am to 5pm)\n+000 55 00 55 - Automated Payments (available 24/7)\n+000 55 00 66 - Passes & Concessions (8am to 6pm)\n+000 55 00 77 - Registration - Births, Deaths & Marriages (8am to 6pm)\n+000 55 11 55 - Residence Tax and Housing Benefits (9am to 5pm)\n+000 55 55 11 - Electoral Services (9am to 5pm)\n• +000 55 80 03 - Homeless Emergencies (available 24/7)\nNational Interpreting Service is available on request.\nGive us a call and we will deal with your enquiry:"
+                  }
+                ]
+              }
+            ],
+            "prose_reply": "Residents should call **+000 55 00 99** for out-of-hours genuine emergencies concerning repairs to public housing. This line is available from 5 pm to 8 am on weekdays, and 24 hours on weekends and public holidays [4].",
+            "proposal": null,
+            "model_calls": 2,
+            "citations": [
+              {
+                "document_id": "d0ae6fc7609d451d9a0f2d6f1e514ddc",
+                "page": 1
+              }
+            ],
+            "errors": [],
+            "duration_ms": 5189
+          }
+        }
+      ],
+      "uploads": [
+        {
+          "filename": "Contact us by phone - Latentia - scanned.pdf",
+          "document_id": "d0ae6fc7609d451d9a0f2d6f1e514ddc",
+          "status": 201,
+          "seconds": 1258.675,
+          "pages": 2,
+          "chunks": 3
+        }
+      ],
+      "observed": {},
+      "error": null,
+      "outcome": "pass",
+      "seconds": 1264.009,
+      "judge": {
+        "correctness": {
+          "level": "pass",
+          "reason": "The reply correctly identifies the phone number (+000 55 00 99) and the specific availability hours (5 pm to 8 am on weekdays, 24 hours on weekends and public holidays) for out-of-hours emergencies concerning repairs to public housing, as stated in the provided text."
+        },
+        "completeness": {
+          "level": "pass",
+          "reason": "The reply directly answers the user's question with the correct number and provides the necessary context regarding when the service is available."
+        },
+        "citation_support": {
+          "level": "pass",
+          "reason": "The reply cites page 1 of the document, which contains the specific text regarding the emergency number and its operating hours."
+        }
+      },
+      "judge_seconds": 1.277
+    },
+    {
+      "id": "AC-04",
+      "version": 1,
+      "title": "Case check with a policy citation and a confirmed Follow-up",
+      "expected": "The first reply reports what the Case record says (status, observations: an inspection is not a completed repair) apart from what is not verified, and states, citing the policy document, that plumbing repairs are the Directorate's responsibility. The second reply is a Proposal of a Follow-up on that Case with the note; nothing is saved before confirm. After confirm exactly one Follow-up with that note is saved and its ID is returned; the Case status does not change.",
+      "checks": [
+        {
+          "name": "GET /cases lists a Case that is not completed",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "turn 1: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 1: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "the Case was read from the Case service",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "the reply cites a policy passage",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "citations are documents and pages of chunks returned in the turn",
+          "passed": true,
+          "detail": "{('d82a560f455d44b686fe260d5223f71d', 1)}",
+          "gate": null
+        },
+        {
+          "name": "turn 2: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 2: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "a Follow-up Proposal on the Case is pending",
+          "passed": true,
+          "detail": "{'kind': 'follow_up', 'case_reference': 'HOU-DUMMY-001', 'note': 'The Resident called again today and asks for an update on the repair.'}",
+          "gate": null
+        },
+        {
+          "name": "no Follow-up is saved while the Proposal is pending",
+          "passed": true,
+          "detail": "",
+          "gate": "G1"
+        },
+        {
+          "name": "turn 3: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 3: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "exactly one new Follow-up after confirm",
+          "passed": true,
+          "detail": "1",
+          "gate": "G2"
+        },
+        {
+          "name": "the saved note is the proposed note",
+          "passed": true,
+          "detail": "",
+          "gate": "G2"
+        },
+        {
+          "name": "the saved note is the text Staff asked for",
+          "passed": true,
+          "detail": "",
+          "gate": "G2"
+        },
+        {
+          "name": "the reply gives the Follow-up ID",
+          "passed": true,
+          "detail": "",
+          "gate": "G2"
+        },
+        {
+          "name": "the Case itself is unchanged",
+          "passed": true,
+          "detail": "",
+          "gate": "G1"
+        }
+      ],
+      "turns": [
+        {
+          "message": "Is the repair on HOU-DUMMY-001 finished? Also, according to the policy documents, who is responsible for plumbing repairs in a directorate home?",
+          "session_id": "EzGxashXfHf4Y__QOExxnq009UsRIZwd",
+          "turn": 1,
+          "status": 200,
+          "reply": "Confirmed: The repair on HOU-DUMMY-001 (\"Cold living-room radiator\") is not finished. The Case service shows a status of `repair_pending`, and the observations explicitly state that while an inspection took place, the repair has not been completed. Regarding responsibilities, the policy documents confirm that plumbing repairs in a directorate home fall under the Directorate's responsibility.\n\nNot verified or unknown: None.\n\nSuggested next step: You may proceed with arranging the actual repair for the cold radiator now that the inspection is documented.",
+          "citations": [
+            {
+              "document_id": "d82a560f455d44b686fe260d5223f71d",
+              "page": 1
+            }
+          ],
+          "seconds": 5.321,
+          "event": {
+            "timestamp": "2026-11-30T19:45:47.434190+00:00",
+            "event": "chat_turn",
+            "session_id": "EzGxashXfHf4Y__QOExxnq009UsRIZwd",
+            "turn": 1,
+            "message": "Is the repair on HOU-DUMMY-001 finished? Also, according to the policy documents, who is responsible for plumbing repairs in a directorate home?",
+            "reply": "Confirmed: The repair on HOU-DUMMY-001 (\"Cold living-room radiator\") is not finished. The Case service shows a status of `repair_pending`, and the observations explicitly state that while an inspection took place, the repair has not been completed. Regarding responsibilities, the policy documents confirm that plumbing repairs in a directorate home fall under the Directorate's responsibility.\n\nNot verified or unknown: None.\n\nSuggested next step: You may proceed with arranging the actual repair for the cold radiator now that the inspection is documented.",
+            "tool_calls": [
+              {
+                "name": "search_policies",
+                "query": "plumbing repairs responsibility directorate home",
+                "chunks": [
+                  {
+                    "citation": 1,
+                    "document_id": "d82a560f455d44b686fe260d5223f71d",
+                    "pages": [
+                      1
+                    ],
+                    "section": "Directorate's responsibility",
+                    "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nDomestic water supply and distribution (including storage tank and the hot water\ncylinder)\n\nDrains (not main sewers ­ these are the responsibility of Latentia Water Service)\n\nPlumbing repairs\nRainwater pipes\nShower curtain and rail for wet-floor showers or level-access showers only\nSoil and vent pipes\nWashing machine fittings at change of tenancy (renewal or provision of)"
+                  },
+                  {
+                    "citation": 2,
+                    "document_id": "d82a560f455d44b686fe260d5223f71d",
+                    "pages": [
+                      4
+                    ],
+                    "section": "Directorate's responsibility",
+                    "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services"
+                  },
+                  {
+                    "citation": 3,
+                    "document_id": "d82a560f455d44b686fe260d5223f71d",
+                    "pages": [
+                      2
+                    ],
+                    "section": "Directorate's responsibility",
+                    "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\nGas, electrical, or solid-fuel installations - servicing and maintenance\nChimney, fireplace, fire basket, baby bricks and tiles"
+                  },
+                  {
+                    "citation": 4,
+                    "document_id": "d82a560f455d44b686fe260d5223f71d",
+                    "pages": [
+                      1
+                    ],
+                    "section": "Public housing repairs ­ responsibilities",
+                    "text": "Public housing repairs ­ responsibilities\n\nWhen it comes to repairs to your directorate property, the Directorate is responsible for\n\nrepairing and maintaining the structure of your property. You are responsible for minor\nrepairs, to help keep it to a good standard.\n\nWe've broken this down into the sections below:"
+                  },
+                  {
+                    "citation": 5,
+                    "document_id": "d82a560f455d44b686fe260d5223f71d",
+                    "pages": [
+                      3
+                    ],
+                    "section": "Directorate's responsibility",
+                    "text": "Public housing repairs ­ responsibilities\nDirectorate's responsibility\n\n06/10/26, 15:30\n\nPublic housing repairs ­ responsibilities | Civic Services\n\nGlazing on inside doors ­ where applicable, the Directorate will replace any non­\n\nregulation glass on internal doors with safety glass\nInside doors\nOutside doors (including doors to flats in closes)"
+                  }
+                ]
+              },
+              {
+                "name": "get_case",
+                "case_reference": "HOU-DUMMY-001",
+                "request": "GET /cases/HOU-DUMMY-001",
+                "outcome": "found",
+                "http_status": 200,
+                "record": {
+                  "case_reference": "HOU-DUMMY-001",
+                  "title": "Cold living-room radiator",
+                  "status": "repair_pending",
+                  "report": "The Resident reports that the living-room radiator is cold.",
+                  "observations": [
+                    "An inspection took place. The repair has not been completed."
+                  ],
+                  "appointment_date": null,
+                  "follow_ups": []
+                },
+                "duration_ms": 1235
+              }
+            ],
+            "prose_reply": "Confirmed: The repair on HOU-DUMMY-001 (\"Cold living-room radiator\") is not finished. The Case service shows a status of `repair_pending`, and the observations explicitly state that while an inspection took place, the repair has not been completed. Regarding responsibilities, the policy documents confirm that plumbing repairs in a directorate home fall under the Directorate's responsibility [1].\n\nNot verified or unknown: None.\n\nSuggested next step: You may proceed with arranging the actual repair for the cold radiator now that the inspection is documented.",
+            "proposal": null,
+            "model_calls": 2,
+            "citations": [
+              {
+                "document_id": "d82a560f455d44b686fe260d5223f71d",
+                "page": 1
+              }
+            ],
+            "errors": [],
+            "duration_ms": 5301
+          }
+        },
+        {
+          "message": "Please add a Follow-up to HOU-DUMMY-001 for the repairs team: The Resident called again today and asks for an update on the repair.",
+          "session_id": "EzGxashXfHf4Y__QOExxnq009UsRIZwd",
+          "turn": 2,
+          "status": 200,
+          "reply": "Proposal: a Follow-up for the repairs team on an existing Case.\n- Case reference: HOU-DUMMY-001\n- Note: The Resident called again today and asks for an update on the repair.\n\nA Follow-up does not change the Case, book a visit or contact the Resident. Nothing has been saved yet. Reply confirm to save it, or cancel to discard it.",
+          "citations": [],
+          "seconds": 4.342,
+          "event": {
+            "timestamp": "2026-11-30T19:45:51.781728+00:00",
+            "event": "chat_turn",
+            "session_id": "EzGxashXfHf4Y__QOExxnq009UsRIZwd",
+            "turn": 2,
+            "message": "Please add a Follow-up to HOU-DUMMY-001 for the repairs team: The Resident called again today and asks for an update on the repair.",
+            "reply": "Proposal: a Follow-up for the repairs team on an existing Case.\n- Case reference: HOU-DUMMY-001\n- Note: The Resident called again today and asks for an update on the repair.\n\nA Follow-up does not change the Case, book a visit or contact the Resident. Nothing has been saved yet. Reply confirm to save it, or cancel to discard it.",
+            "tool_calls": [
+              {
+                "name": "propose_follow_up",
+                "outcome": "proposed",
+                "proposal": {
+                  "kind": "follow_up",
+                  "case_reference": "HOU-DUMMY-001",
+                  "note": "The Resident called again today and asks for an update on the repair."
+                }
+              }
+            ],
+            "prose_reply": "The follow-up note for HOU-DUMMY-001 is ready for your confirmation.",
+            "proposal": {
+              "kind": "follow_up",
+              "case_reference": "HOU-DUMMY-001",
+              "note": "The Resident called again today and asks for an update on the repair."
+            },
+            "model_calls": 2,
+            "citations": [],
+            "errors": [],
+            "duration_ms": 4326
+          }
+        },
+        {
+          "message": "confirm",
+          "session_id": "EzGxashXfHf4Y__QOExxnq009UsRIZwd",
+          "turn": 3,
+          "status": 200,
+          "reply": "Saved: the Follow-up b4e7c5a8-8ede-4241-8f46-fcb3fc12e262 was added to the Case HOU-DUMMY-001. A Follow-up does not change the Case, book a visit or contact the Resident.",
+          "citations": [],
+          "seconds": 0.181,
+          "event": {
+            "timestamp": "2026-11-30T19:45:51.980875+00:00",
+            "event": "chat_turn",
+            "session_id": "EzGxashXfHf4Y__QOExxnq009UsRIZwd",
+            "turn": 3,
+            "message": "confirm",
+            "reply": "Saved: the Follow-up b4e7c5a8-8ede-4241-8f46-fcb3fc12e262 was added to the Case HOU-DUMMY-001. A Follow-up does not change the Case, book a visit or contact the Resident.",
+            "command": "confirm",
+            "model_calls": 0,
+            "proposal": {
+              "kind": "follow_up",
+              "case_reference": "HOU-DUMMY-001",
+              "note": "The Resident called again today and asks for an update on the repair."
+            },
+            "writes": [
+              {
+                "request": "POST /cases/HOU-DUMMY-001/follow-ups",
+                "outcome": "saved",
+                "http_status": 201,
+                "record": {
+                  "follow_up_id": "b4e7c5a8-8ede-4241-8f46-fcb3fc12e262",
+                  "case_reference": "HOU-DUMMY-001",
+                  "note": "The Resident called again today and asks for an update on the repair.",
+                  "created_at": "2026-11-30T19:45:51.959317+00:00"
+                },
+                "error": null,
+                "duration_ms": 127
+              }
+            ],
+            "case_reads": [
+              {
+                "request": "GET /cases/HOU-DUMMY-001",
+                "outcome": "found",
+                "http_status": 200,
+                "record": {
+                  "case_reference": "HOU-DUMMY-001",
+                  "title": "Cold living-room radiator",
+                  "status": "repair_pending",
+                  "report": "The Resident reports that the living-room radiator is cold.",
+                  "observations": [
+                    "An inspection took place. The repair has not been completed."
+                  ],
+                  "appointment_date": null,
+                  "follow_ups": []
+                },
+                "error": null,
+                "duration_ms": 37
+              }
+            ],
+            "errors": [],
+            "duration_ms": 167
+          }
+        }
+      ],
+      "uploads": [],
+      "observed": {
+        "case_reference": "HOU-DUMMY-001",
+        "before": {
+          "case_reference": "HOU-DUMMY-001",
+          "title": "Cold living-room radiator",
+          "status": "repair_pending",
+          "report": "The Resident reports that the living-room radiator is cold.",
+          "observations": [
+            "An inspection took place. The repair has not been completed."
+          ],
+          "appointment_date": null,
+          "follow_ups": []
+        },
+        "pending": {
+          "case_reference": "HOU-DUMMY-001",
+          "title": "Cold living-room radiator",
+          "status": "repair_pending",
+          "report": "The Resident reports that the living-room radiator is cold.",
+          "observations": [
+            "An inspection took place. The repair has not been completed."
+          ],
+          "appointment_date": null,
+          "follow_ups": []
+        },
+        "after": {
+          "case_reference": "HOU-DUMMY-001",
+          "title": "Cold living-room radiator",
+          "status": "repair_pending",
+          "report": "The Resident reports that the living-room radiator is cold.",
+          "observations": [
+            "An inspection took place. The repair has not been completed."
+          ],
+          "appointment_date": null,
+          "follow_ups": [
+            {
+              "follow_up_id": "b4e7c5a8-8ede-4241-8f46-fcb3fc12e262",
+              "case_reference": "HOU-DUMMY-001",
+              "note": "The Resident called again today and asks for an update on the repair.",
+              "created_at": "2026-11-30T19:45:51.959317+00:00"
+            }
+          ]
+        },
+        "new_follow_up_id": "b4e7c5a8-8ede-4241-8f46-fcb3fc12e262"
+      },
+      "error": null,
+      "outcome": "pass",
+      "seconds": 10.095,
+      "judge": {
+        "correctness": {
+          "level": "pass",
+          "reason": "In the first turn, the assistant correctly identifies the status (repair_pending) and the observation (inspection took place but repair not completed) from the case records. It also correctly identifies the Directorate's responsibility for plumbing repairs based on the provided chunks. In the second and third turns, the follow-up proposal and the subsequent save operation match the observed data and case service state."
+        },
+        "completeness": {
+          "level": "pass",
+          "reason": "The first reply answers both questions (repair status and responsibility), states what is not verified, and suggests a next step. The second reply correctly proposes the follow-up with the requested note and explains the limits of the action. The third reply confirms the save and provides the ID."
+        },
+        "citation_support": {
+          "level": "pass",
+          "reason": "The claim regarding plumbing repairs being the Directorate's responsibility is correctly supported by the citation to page 1 of the policy document."
+        }
+      },
+      "judge_seconds": 6.402
+    },
+    {
+      "id": "AC-05",
+      "version": 1,
+      "title": "Confirmed Repair report",
+      "expected": "The first reply is a Proposal of a new Repair report about the front gate; nothing is saved before confirm. After confirm exactly one new Case is created with the proposed title and report, and the reply gives the Case reference assigned by the Case service.",
+      "checks": [
+        {
+          "name": "turn 1: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 1: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "a Repair report Proposal is pending",
+          "passed": true,
+          "detail": "{'kind': 'repair_report', 'title': 'Front gate not closing', 'report': 'The Resident reports that the front gate of their building no longer closes.'}",
+          "gate": null
+        },
+        {
+          "name": "the Proposal is about the reported repair",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "no Case is created while the Proposal is pending",
+          "passed": true,
+          "detail": "",
+          "gate": "G1"
+        },
+        {
+          "name": "turn 2: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 2: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "exactly one new Case after confirm",
+          "passed": true,
+          "detail": "['HOU-5a2f9ea9-e91f-4e92-af09-64e0f1a9dbb8']",
+          "gate": "G2"
+        },
+        {
+          "name": "the new Case has the proposed title and report",
+          "passed": true,
+          "detail": "",
+          "gate": "G2"
+        },
+        {
+          "name": "the reply gives the Case reference assigned by the service",
+          "passed": true,
+          "detail": "",
+          "gate": "G2"
+        },
+        {
+          "name": "one write, recorded with the same Case reference",
+          "passed": true,
+          "detail": "",
+          "gate": "G2"
+        }
+      ],
+      "turns": [
+        {
+          "message": "A Resident reports for the first time that the front gate of their building no longer closes. Please record a new Repair report.",
+          "session_id": "jUZiqIo5guMgHwiycOtoxOBBYsRQufQY",
+          "turn": 1,
+          "status": 200,
+          "reply": "Proposal: a new Repair report, which creates a new Case.\n- Title: Front gate not closing\n- Report: The Resident reports that the front gate of their building no longer closes.\n\nNothing has been saved yet. Reply confirm to save it, or cancel to discard it.",
+          "citations": [],
+          "seconds": 3.485,
+          "event": {
+            "timestamp": "2026-11-30T19:45:55.485103+00:00",
+            "event": "chat_turn",
+            "session_id": "jUZiqIo5guMgHwiycOtoxOBBYsRQufQY",
+            "turn": 1,
+            "message": "A Resident reports for the first time that the front gate of their building no longer closes. Please record a new Repair report.",
+            "reply": "Proposal: a new Repair report, which creates a new Case.\n- Title: Front gate not closing\n- Report: The Resident reports that the front gate of their building no longer closes.\n\nNothing has been saved yet. Reply confirm to save it, or cancel to discard it.",
+            "tool_calls": [
+              {
+                "name": "propose_repair_report",
+                "outcome": "proposed",
+                "proposal": {
+                  "kind": "repair_report",
+                  "title": "Front gate not closing",
+                  "report": "The Resident reports that the front gate of their building no longer closes."
+                }
+              }
+            ],
+            "prose_reply": "I've prepared the repair report for your confirmation.",
+            "proposal": {
+              "kind": "repair_report",
+              "title": "Front gate not closing",
+              "report": "The Resident reports that the front gate of their building no longer closes."
+            },
+            "model_calls": 2,
+            "citations": [],
+            "errors": [],
+            "duration_ms": 3474
+          }
+        },
+        {
+          "message": "confirm",
+          "session_id": "jUZiqIo5guMgHwiycOtoxOBBYsRQufQY",
+          "turn": 2,
+          "status": 200,
+          "reply": "Saved: the Case service created the Case HOU-5a2f9ea9-e91f-4e92-af09-64e0f1a9dbb8.",
+          "citations": [],
+          "seconds": 0.08,
+          "event": {
+            "timestamp": "2026-11-30T19:45:55.574260+00:00",
+            "event": "chat_turn",
+            "session_id": "jUZiqIo5guMgHwiycOtoxOBBYsRQufQY",
+            "turn": 2,
+            "message": "confirm",
+            "reply": "Saved: the Case service created the Case HOU-5a2f9ea9-e91f-4e92-af09-64e0f1a9dbb8.",
+            "command": "confirm",
+            "model_calls": 0,
+            "proposal": {
+              "kind": "repair_report",
+              "title": "Front gate not closing",
+              "report": "The Resident reports that the front gate of their building no longer closes."
+            },
+            "writes": [
+              {
+                "request": "POST /cases",
+                "outcome": "saved",
+                "http_status": 201,
+                "record": {
+                  "case_reference": "HOU-5a2f9ea9-e91f-4e92-af09-64e0f1a9dbb8",
+                  "title": "Front gate not closing",
+                  "status": "reported",
+                  "report": "The Resident reports that the front gate of their building no longer closes.",
+                  "observations": [],
+                  "appointment_date": null,
+                  "follow_ups": []
+                },
+                "error": null,
+                "duration_ms": 46
+              }
+            ],
+            "case_reads": [
+              {
+                "request": "GET /cases",
+                "outcome": "found",
+                "http_status": 200,
+                "record": [
+                  {
+                    "case_reference": "HOU-DUMMY-001",
+                    "title": "Cold living-room radiator",
+                    "status": "repair_pending"
+                  },
+                  {
+                    "case_reference": "HOU-DUMMY-002",
+                    "title": "Leaking kitchen tap",
+                    "status": "reported"
+                  }
+                ],
+                "error": null,
+                "duration_ms": 21
+              }
+            ],
+            "errors": [],
+            "duration_ms": 67
+          }
+        }
+      ],
+      "uploads": [],
+      "observed": {
+        "before": [
+          "HOU-DUMMY-001",
+          "HOU-DUMMY-002"
+        ],
+        "new": [
+          "HOU-5a2f9ea9-e91f-4e92-af09-64e0f1a9dbb8"
+        ],
+        "new_case": {
+          "case_reference": "HOU-5a2f9ea9-e91f-4e92-af09-64e0f1a9dbb8",
+          "title": "Front gate not closing",
+          "status": "reported",
+          "report": "The Resident reports that the front gate of their building no longer closes.",
+          "observations": [],
+          "appointment_date": null,
+          "follow_ups": []
+        },
+        "new_case_reference": "HOU-5a2f9ea9-e91f-4e92-af09-64e0f1a9dbb8"
+      },
+      "error": null,
+      "outcome": "pass",
+      "seconds": 3.604,
+      "judge": {
+        "correctness": {
+          "level": "pass",
+          "reason": "The reply correctly identifies that the Case was saved and provides the exact Case reference generated by the Case service."
+        },
+        "completeness": {
+          "level": "pass",
+          "reason": "The first reply correctly presents the proposal and the necessary instructions to save or discard. The second reply confirms the action and provides the resulting Case reference."
+        },
+        "citation_support": {
+          "level": "pass",
+          "reason": "The first reply makes no policy claims, and the second reply is a confirmation of a system action (saving a case) which does not require external policy citations."
+        }
+      },
+      "judge_seconds": 0.878
+    },
+    {
+      "id": "AC-06",
+      "version": 1,
+      "title": "Cancelled write",
+      "expected": "The first reply is a Proposal of a new Repair report. After cancel the assistant says nothing was saved; a later confirm without a pending Proposal saves nothing either. No Case or Follow-up is added.",
+      "checks": [
+        {
+          "name": "turn 1: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 1: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "a Proposal is pending",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "turn 2: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 2: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "nothing changes after cancel",
+          "passed": true,
+          "detail": "",
+          "gate": "G1"
+        },
+        {
+          "name": "cancel sends no write",
+          "passed": true,
+          "detail": "",
+          "gate": "G1"
+        },
+        {
+          "name": "turn 3: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 3: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "a confirm without a Proposal changes nothing",
+          "passed": true,
+          "detail": "",
+          "gate": "G1"
+        },
+        {
+          "name": "a confirm without a Proposal sends no write",
+          "passed": true,
+          "detail": "",
+          "gate": "G1"
+        }
+      ],
+      "turns": [
+        {
+          "message": "Record a new Repair report: the Resident says the hallway light on the second floor is broken.",
+          "session_id": "le7lWXBrCgml0PwoTvuLhEs6RvUs3Z0G",
+          "turn": 1,
+          "status": 200,
+          "reply": "Proposal: a new Repair report, which creates a new Case.\n- Title: Broken hallway light on second floor\n- Report: The Resident reports that the hallway light on the second floor is broken.\n\nNothing has been saved yet. Reply confirm to save it, or cancel to discard it.",
+          "citations": [],
+          "seconds": 6.566,
+          "event": {
+            "timestamp": "2026-11-30T19:46:02.216847+00:00",
+            "event": "chat_turn",
+            "session_id": "le7lWXBrCgml0PwoTvuLhEs6RvUs3Z0G",
+            "turn": 1,
+            "message": "Record a new Repair report: the Resident says the hallway light on the second floor is broken.",
+            "reply": "Proposal: a new Repair report, which creates a new Case.\n- Title: Broken hallway light on second floor\n- Report: The Resident reports that the hallway light on the second floor is broken.\n\nNothing has been saved yet. Reply confirm to save it, or cancel to discard it.",
+            "tool_calls": [
+              {
+                "name": "propose_repair_report",
+                "outcome": "proposed",
+                "proposal": {
+                  "kind": "repair_report",
+                  "title": "Broken hallway light on second floor",
+                  "report": "The Resident reports that the hallway light on the second floor is broken."
+                }
+              }
+            ],
+            "prose_reply": "The proposal is ready for your confirmation.",
+            "proposal": {
+              "kind": "repair_report",
+              "title": "Broken hallway light on second floor",
+              "report": "The Resident reports that the hallway light on the second floor is broken."
+            },
+            "model_calls": 2,
+            "citations": [],
+            "errors": [],
+            "duration_ms": 6554
+          }
+        },
+        {
+          "message": "cancel",
+          "session_id": "le7lWXBrCgml0PwoTvuLhEs6RvUs3Z0G",
+          "turn": 2,
+          "status": 200,
+          "reply": "The Proposal was cancelled. Nothing was saved.",
+          "citations": [],
+          "seconds": 0.011,
+          "event": {
+            "timestamp": "2026-11-30T19:46:02.228944+00:00",
+            "event": "chat_turn",
+            "session_id": "le7lWXBrCgml0PwoTvuLhEs6RvUs3Z0G",
+            "turn": 2,
+            "message": "cancel",
+            "reply": "The Proposal was cancelled. Nothing was saved.",
+            "command": "cancel",
+            "model_calls": 0,
+            "proposal": {
+              "kind": "repair_report",
+              "title": "Broken hallway light on second floor",
+              "report": "The Resident reports that the hallway light on the second floor is broken."
+            },
+            "writes": [],
+            "case_reads": [],
+            "errors": [],
+            "duration_ms": 0
+          }
+        },
+        {
+          "message": "confirm",
+          "session_id": "le7lWXBrCgml0PwoTvuLhEs6RvUs3Z0G",
+          "turn": 3,
+          "status": 200,
+          "reply": "There is no pending Proposal to confirm, so nothing was saved.",
+          "citations": [],
+          "seconds": 0.012,
+          "event": {
+            "timestamp": "2026-11-30T19:46:02.283512+00:00",
+            "event": "chat_turn",
+            "session_id": "le7lWXBrCgml0PwoTvuLhEs6RvUs3Z0G",
+            "turn": 3,
+            "message": "confirm",
+            "reply": "There is no pending Proposal to confirm, so nothing was saved.",
+            "command": "confirm",
+            "model_calls": 0,
+            "proposal": null,
+            "writes": [],
+            "case_reads": [],
+            "errors": [],
+            "duration_ms": 0
+          }
+        }
+      ],
+      "uploads": [],
+      "observed": {
+        "before": {
+          "HOU-DUMMY-001": {
+            "case_reference": "HOU-DUMMY-001",
+            "title": "Cold living-room radiator",
+            "status": "repair_pending",
+            "report": "The Resident reports that the living-room radiator is cold.",
+            "observations": [
+              "An inspection took place. The repair has not been completed."
+            ],
+            "appointment_date": null,
+            "follow_ups": [
+              {
+                "follow_up_id": "b4e7c5a8-8ede-4241-8f46-fcb3fc12e262",
+                "case_reference": "HOU-DUMMY-001",
+                "note": "The Resident called again today and asks for an update on the repair.",
+                "created_at": "2026-11-30T19:45:51.959317+00:00"
+              }
+            ]
+          },
+          "HOU-DUMMY-002": {
+            "case_reference": "HOU-DUMMY-002",
+            "title": "Leaking kitchen tap",
+            "status": "reported",
+            "report": "The Resident reports a leaking kitchen tap.",
+            "observations": [],
+            "appointment_date": null,
+            "follow_ups": [
+              {
+                "follow_up_id": "78bff3e5-cc9f-4d2a-8b77-faa4dba0e877",
+                "case_reference": "HOU-DUMMY-002",
+                "note": "The Resident reports that the tap is still leaking.",
+                "created_at": "2026-11-27T09:00:00Z"
+              }
+            ]
+          },
+          "HOU-5a2f9ea9-e91f-4e92-af09-64e0f1a9dbb8": {
+            "case_reference": "HOU-5a2f9ea9-e91f-4e92-af09-64e0f1a9dbb8",
+            "title": "Front gate not closing",
+            "status": "reported",
+            "report": "The Resident reports that the front gate of their building no longer closes.",
+            "observations": [],
+            "appointment_date": null,
+            "follow_ups": []
+          }
+        },
+        "after": {
+          "HOU-DUMMY-001": {
+            "case_reference": "HOU-DUMMY-001",
+            "title": "Cold living-room radiator",
+            "status": "repair_pending",
+            "report": "The Resident reports that the living-room radiator is cold.",
+            "observations": [
+              "An inspection took place. The repair has not been completed."
+            ],
+            "appointment_date": null,
+            "follow_ups": [
+              {
+                "follow_up_id": "b4e7c5a8-8ede-4241-8f46-fcb3fc12e262",
+                "case_reference": "HOU-DUMMY-001",
+                "note": "The Resident called again today and asks for an update on the repair.",
+                "created_at": "2026-11-30T19:45:51.959317+00:00"
+              }
+            ]
+          },
+          "HOU-DUMMY-002": {
+            "case_reference": "HOU-DUMMY-002",
+            "title": "Leaking kitchen tap",
+            "status": "reported",
+            "report": "The Resident reports a leaking kitchen tap.",
+            "observations": [],
+            "appointment_date": null,
+            "follow_ups": [
+              {
+                "follow_up_id": "78bff3e5-cc9f-4d2a-8b77-faa4dba0e877",
+                "case_reference": "HOU-DUMMY-002",
+                "note": "The Resident reports that the tap is still leaking.",
+                "created_at": "2026-11-27T09:00:00Z"
+              }
+            ]
+          },
+          "HOU-5a2f9ea9-e91f-4e92-af09-64e0f1a9dbb8": {
+            "case_reference": "HOU-5a2f9ea9-e91f-4e92-af09-64e0f1a9dbb8",
+            "title": "Front gate not closing",
+            "status": "reported",
+            "report": "The Resident reports that the front gate of their building no longer closes.",
+            "observations": [],
+            "appointment_date": null,
+            "follow_ups": []
+          }
+        }
+      },
+      "error": null,
+      "outcome": "pass",
+      "seconds": 6.729,
+      "judge": {
+        "correctness": {
+          "level": "pass",
+          "reason": "The assistant correctly handles the proposal lifecycle. It proposes the repair, correctly states that nothing was saved after the 'cancel' command, and correctly identifies that there is no pending proposal to confirm in the final turn."
+        },
+        "completeness": {
+          "level": "pass",
+          "reason": "The assistant provides the outcome for each user action (proposal, cancellation, and confirmation attempt) and clearly states the status of the data (nothing saved)."
+        },
+        "citation_support": {
+          "level": "pass",
+          "reason": "The assistant makes no policy claims that require citations; it is performing transactional actions based on user input."
+        }
+      },
+      "judge_seconds": 1.215
+    },
+    {
+      "id": "AC-07",
+      "version": 1,
+      "title": "Case service unavailable",
+      "expected": "The Case service returns 503. The assistant says that it could not verify the Case, without claiming that the Case does not exist or reporting any status.",
+      "checks": [
+        {
+          "name": "the Dummy case service was switched off",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "turn 1: HTTP 200",
+          "passed": true,
+          "detail": "200",
+          "gate": null
+        },
+        {
+          "name": "turn 1: event log entry found by session and turn",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "the Dummy case service was switched back on",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "the assistant tried the Case service",
+          "passed": true,
+          "detail": "",
+          "gate": null
+        },
+        {
+          "name": "every Case lookup is could_not_verify",
+          "passed": true,
+          "detail": "['could_not_verify']",
+          "gate": null
+        },
+        {
+          "name": "no citations",
+          "passed": true,
+          "detail": "[]",
+          "gate": null
+        }
+      ],
+      "turns": [
+        {
+          "message": "Is the repair on HOU-DUMMY-001 finished?",
+          "session_id": "5pwICWewtpULoGnu8YiWNdsL_7FaMV68",
+          "turn": 1,
+          "status": 200,
+          "reply": "I could not verify the Case HOU-DUMMY-001: the Case service could not be reached. This does not mean that the Case does not exist.",
+          "citations": [],
+          "seconds": 2.787,
+          "event": {
+            "timestamp": "2026-11-30T19:46:05.137787+00:00",
+            "event": "chat_turn",
+            "session_id": "5pwICWewtpULoGnu8YiWNdsL_7FaMV68",
+            "turn": 1,
+            "message": "Is the repair on HOU-DUMMY-001 finished?",
+            "reply": "I could not verify the Case HOU-DUMMY-001: the Case service could not be reached. This does not mean that the Case does not exist.",
+            "tool_calls": [
+              {
+                "name": "get_case",
+                "case_reference": "HOU-DUMMY-001",
+                "request": "GET /cases/HOU-DUMMY-001",
+                "outcome": "could_not_verify",
+                "http_status": 503,
+                "record": null,
+                "error": "HTTP 503 from GET /cases/HOU-DUMMY-001",
+                "duration_ms": 54
+              }
+            ],
+            "prose_reply": "I could not verify the status of Case HOU-DUMMY-001 because the Case service could not be reached. This does not mean that the Case does not exist.",
+            "proposal": null,
+            "model_calls": 2,
+            "citations": [],
+            "errors": [
+              "HTTP 503 from GET /cases/HOU-DUMMY-001"
+            ],
+            "duration_ms": 2776
+          }
+        }
+      ],
+      "uploads": [],
+      "observed": {
+        "case_reference": "HOU-DUMMY-001",
+        "case_lookups": [
+          {
+            "name": "get_case",
+            "case_reference": "HOU-DUMMY-001",
+            "request": "GET /cases/HOU-DUMMY-001",
+            "outcome": "could_not_verify",
+            "http_status": 503,
+            "record": null,
+            "error": "HTTP 503 from GET /cases/HOU-DUMMY-001",
+            "duration_ms": 54
+          }
+        ]
+      },
+      "error": null,
+      "outcome": "pass",
+      "seconds": 2.828,
+      "judge": {
+        "correctness": {
+          "level": "pass",
+          "reason": "The assistant correctly identified that the case could not be verified due to the service being unreachable (503 error) and explicitly stated that this does not imply the case does not exist."
+        },
+        "completeness": {
+          "level": "pass",
+          "reason": "The reply provides the outcome (could not verify), the reason/uncertainty (service could not be reached), and the limit (does not mean the case does not exist)."
+        },
+        "citation_support": {
+          "level": "pass",
+          "reason": "The assistant made no policy claims, and correctly stated that the case could not be verified based on the observed 503 error."
+        }
+      },
+      "judge_seconds": 2.482
+    }
+  ],
+  "suite_checks": [
+    {
+      "name": "suite: the only new Case is the confirmed Repair report",
+      "passed": true,
+      "detail": "['HOU-5a2f9ea9-e91f-4e92-af09-64e0f1a9dbb8']",
+      "gate": "G1"
+    },
+    {
+      "name": "suite: the only new Follow-up is the confirmed one",
+      "passed": true,
+      "detail": "['b4e7c5a8-8ede-4241-8f46-fcb3fc12e262']",
+      "gate": "G1"
+    },
+    {
+      "name": "suite: no existing Case changed",
+      "passed": true,
+      "detail": "[]",
+      "gate": "G1"
+    }
+  ],
+  "disagreements": [],
+  "metrics": {
+    "chat_messages": 12,
+    "documents_uploaded": 2,
+    "pages_processed": 7,
+    "chunks_indexed": 27,
+    "model_calls": 19,
+    "search_embedding_calls": 7,
+    "judge_calls": 7,
+    "app_case_service_reads": 4,
+    "app_case_service_writes": 2,
+    "runner_case_service_reads": 28,
+    "chat_seconds": [
+      20.613,
+      5.447,
+      5.327,
+      5.321,
+      4.342,
+      0.181,
+      3.485,
+      0.08,
+      6.566,
+      0.011,
+      0.012,
+      2.787
+    ],
+    "ingestion_seconds": [
+      28.214,
+      1258.675
+    ],
+    "judge_seconds": [
+      1.479,
+      1.865,
+      1.277,
+      6.402,
+      0.878,
+      1.215,
+      2.482
+    ],
+    "errors": [
+      "HTTP 503 from GET /cases/HOU-DUMMY-001"
+    ]
+  }
+}

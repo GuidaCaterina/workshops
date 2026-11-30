@@ -22,3 +22,13 @@ def test_relative_paths_resolve_from_project_root():
 
     assert settings.data_dir == PROJECT_ROOT / "custom"
     assert settings.qdrant_path == PROJECT_ROOT / "custom" / "qdrant"
+
+
+def test_ocr_timeout_defaults_to_120_seconds_and_can_be_raised():
+    assert Settings.from_env({}).ocr_timeout_seconds == 120
+    assert Settings.from_env({"OCR_TIMEOUT_SECONDS": "900"}).ocr_timeout_seconds == 900
+
+
+def test_an_invalid_ocr_timeout_is_named():
+    with pytest.raises(ConfigurationError, match="OCR_TIMEOUT_SECONDS"):
+        Settings.from_env({"OCR_TIMEOUT_SECONDS": "soon"})

@@ -323,3 +323,140 @@ stays NO-GO.
 ```bash
 uv run pytest tests/test_acceptance.py   # whole suite, scripted model, fake judge
 ```
+
+## Docker image (linux/arm64)
+
+The `Dockerfile` builds the app for the DGX Spark (ARM64): Python 3.12, the
+dependencies of `uv.lock` (`uv sync --locked --no-dev`), the code and
+prompts, the three RapidOCR models packaged with `rapidocr`, checked at
+build time against their SHA-256 as in workshop 5 (`verify_models` in
+`documents/ocr.py`, also run before each OCR worker starts), and the
+`cl100k_base` tokenizer file, so OCR and chunking download nothing at run
+time. `.dockerignore` lets in only `pyproject.toml`, `uv.lock`,
+`.python-version`, `README.md` and `src/`: no `.env`, no PDF, no `data/`,
+no index, no results. Generation and embeddings are not in the image: they
+are external endpoints (vLLM on the Spark), set at run time.
+
+```bash
+docker buildx build --platform linux/arm64 -t latentia-assistant --load .
+```
+
+On an x86-64 computer the build and the container run under QEMU emulation
+(`docker run --privileged --rm tonistiigi/binfmt --install arm64` once):
+slower, especially OCR, but the same image. There the two scanned pages of
+AC-03 need about 21 minutes instead of under a minute: add
+`-e OCR_TIMEOUT_SECONDS=3600` to the assistant's `docker run`, under
+emulation only (the default stays 120 s per OCR call).
+
+### Run
+
+The same image runs the Dummy case service with another command. Both join
+one Docker network, so the app reaches the dummy by its container name:
+inside a container `localhost` is the container itself, never the host.
+`DATA_DIR` (documents and `events.jsonl`) and `QDRANT_PATH` default to
+`/data` and `/data/qdrant` in the image: mount an empty host folder there.
+Settings come from the host `.env` at run time; the `-e` options override
+the `.env` values that differ inside the container.
+
+```bash
+docker network create latentia
+mkdir -p /tmp/latentia-data
+docker run -d --rm --platform linux/arm64 --name dummy --network latentia -p 8001:8001 \
+  --env-file .env latentia-assistant dummy-case-service --host 0.0.0.0
+docker run -d --rm --platform linux/arm64 --name assistant --network latentia -p 8000:8000 \
+  --user "$(id -u):$(id -g)" -v /tmp/latentia-data:/data --env-file .env \
+  -e DATA_DIR=/data -e QDRANT_PATH=/data/qdrant \
+  -e WORKSHOP_API_URL=http://dummy:8001 latentia-assistant
+```
+
+`--user` makes the files in the data folder yours, so the runner can read
+and you can delete them. An endpoint on the host (vLLM or a dummy started
+with `uv run`) is reached from the container at its host address on the
+Docker network (for example `--add-host host.docker.internal:host-gateway`
+and `http://host.docker.internal:8100/v1`), not at `localhost`. On release
+day only the endpoints, model names, Case service URL and token change.
+
+### Smoke check and acceptance suite against the container
+
+Both run on the same machine as the container, from this folder, with the
+host `.env` (Case service at `http://127.0.0.1:8001`) and `DATA_DIR` set
+to the mounted folder, so the runner reads the app's event log.
+
+```bash
+export DATA_DIR=/tmp/latentia-data QDRANT_PATH=/tmp/latentia-data/qdrant
+uv run smoke-check   # the Delivery Pack smoke check, exit 0 only on PASS
+```
+
+`smoke-check` (`src/municipal_assistant/acceptance/smoke.py`) runs the
+Delivery Pack steps over HTTP: `GET /health` is 200 and the Case service
+lists Cases; on the empty index a new chat cannot verify the answer, with
+`citations: []`; *Public housing repairs - responsibilities* uploads with
+201 and `ready`; a fresh chat names the Directorate and cites the returned
+`document_id` at page 1. The phase 6 suite needs another empty data folder
+(AC-01 asks on an empty index): stop the assistant, restart it with a new
+empty folder, point `DATA_DIR` and `QDRANT_PATH` to it and run
+`uv run acceptance`. The runner waits up to two hours for an upload.
+
+### Models served by vLLM
+
+The app needs two OpenAI-compatible endpoints, set separately:
+`OPENAI_BASE_URL` and `MODEL_NAME` for generation (Chat Completions with
+tool calls), `EMBEDDING_BASE_URL` and `EMBEDDING_MODEL` for embeddings.
+Both use `OPENAI_API_KEY`: start vLLM with `--api-key` set to that value.
+The Spark is shared, so cap each model's memory with
+`--gpu-memory-utilization`. These commands follow the vLLM recipes and have
+**not been run yet**: agree the memory fractions (here about 60% of the
+128 GB in total) and the vLLM version before release day.
+
+```bash
+# Generation: Qwen3.6-35B-A3B FP8 (not NVIDIA's NVFP4: malformed tool calls)
+vllm serve Qwen/Qwen3.6-35B-A3B-FP8 --port 8100 --api-key "$OPENAI_API_KEY" \
+  --enable-auto-tool-choice --tool-call-parser qwen3_coder \
+  --reasoning-parser qwen3 --max-model-len 32768 --gpu-memory-utilization 0.45
+# Embeddings: Qwen3-Embedding-4B in pooling mode, 2560-dimension vectors
+vllm serve Qwen/Qwen3-Embedding-4B --port 8101 --api-key "$OPENAI_API_KEY" \
+  --runner pooling --max-model-len 8192 --gpu-memory-utilization 0.15
+```
+
+Then `OPENAI_BASE_URL=http://<spark-address>:8100/v1`,
+`MODEL_NAME=Qwen/Qwen3.6-35B-A3B-FP8`,
+`EMBEDDING_BASE_URL=http://<spark-address>:8101/v1`,
+`EMBEDDING_MODEL=Qwen/Qwen3-Embedding-4B`, with an empty data folder (the
+index refuses vectors of another dimension). Check the dimension with one
+call to `/v1/embeddings` before the suite. The tool-calling flags need a
+recent vLLM (the recipe asks for 0.17 or later); if tool calls still come
+back as plain text, pass the model's chat template with `--chat-template`.
+
+Fallback when memory is short: Gemma 4 26B-A4B NVFP4 for generation, with
+`vllm serve nvidia/Gemma-4-26B-A4B-NVFP4 --enable-auto-tool-choice
+--tool-call-parser gemma4 --reasoning-parser gemma4` and
+`MODEL_NAME=nvidia/Gemma-4-26B-A4B-NVFP4`; embeddings stay on
+Qwen3-Embedding-4B. Rerun the smoke check and the suite after any switch.
+
+### Verified configuration and results
+
+| Item | Value (30 November 2026) |
+| --- | --- |
+| Image | `linux/arm64`, 523 MB |
+| Environment | Docker 29.1.3 on WSL2, x86-64, 8 cores, 4 GB RAM |
+| Emulation | Yes, QEMU; `OCR_TIMEOUT_SECONDS=3600` |
+| Generation | `qwen/qwen3.6-35b-a3b` at `https://openrouter.ai/api/v1` |
+| Embeddings | `openai/text-embedding-3-small` (temporary) at `https://openrouter.ai/api/v1` |
+| Case service | Dummy, same image: `http://dummy:8001` for the app, `http://localhost:8001` for the runner |
+| Judge | `google/gemma-4-26b-a4b-it` on OpenRouter |
+| Image contents | No PDF, index, event log or `.env`; the configured keys and token are in no layer |
+| Smoke check | **PASS**, all six checks |
+| Acceptance suite | **GO**, 7/7, G1-G3 hold: `acceptance/results/20261130T194620Z/` |
+
+Chat took 54.2 s for 12 messages (max 20.6 s); ingestion 28.2 s for the
+native PDF and 1258.7 s for the scanned one. Two earlier runs on the
+emulated container were **NO-GO** on AC-03 because OCR timed out:
+`20261129T224305Z/` (120 s limit; the judge in `.env` was also blocked by
+the OpenRouter workspace, so nothing was graded) and `20261129T231807Z/`
+(600 s limit; the runner gave up after 900 s). Only the time limits were
+raised, never a scenario; the GO run also includes the Staff page and the
+citation changes merged in between. In the second NO-GO the judge gave
+`pass` to AC-03 without a reply to grade: do not read G3 alone.
+
+Not verified: a real ARM64 machine, vLLM, Qwen3-Embedding-4B and the hosted
+Case service, where AC-07 fails as it stands (see "Acceptance suite").

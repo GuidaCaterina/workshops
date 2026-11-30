@@ -19,9 +19,10 @@ def main() -> None:
     )
     print(f"Acceptance suite v{suite['suite_version']} against {settings.app_url}")
     headers = {"Authorization": f"Bearer {settings.case_service_token}"}
-    # Uploads return only once the PDF is searchable: allow time for OCR.
+    # Uploads return only once the PDF is searchable: allow time for OCR,
+    # which takes many minutes in an ARM64 container emulated on x86-64.
     with (
-        httpx.Client(base_url=settings.app_url, timeout=900) as app,
+        httpx.Client(base_url=settings.app_url, timeout=7200) as app,
         httpx.Client(
             base_url=settings.case_service_url, headers=headers, timeout=10
         ) as cases,

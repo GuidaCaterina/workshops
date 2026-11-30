@@ -1,0 +1,13 @@
+{
+  "environment": "development: Docker linux/arm64 under QEMU emulation on WSL2 x86-64 (OCR_TIMEOUT_SECONDS=600)",
+  "app_url": "http://127.0.0.1:8000",
+  "case_service_url": "http://localhost:8001",
+  "generation_model": "qwen/qwen3.6-35b-a3b",
+  "generation_endpoint": "https://openrouter.ai/api/v1",
+  "embedding_model": "openai/text-embedding-3-small",
+  "embedding_endpoint": "https://openrouter.ai/api/v1",
+  "judge_model": "google/gemma-4-26b-a4b-it",
+  "judge_endpoint": "https://openrouter.ai/api/v1",
+  "data_dir": "/tmp/latentia-data",
+  "suite_version": "1"
+}

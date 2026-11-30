@@ -1,0 +1,8 @@
+{
+  "scenario_id": "AC-03",
+  "expected_behaviour": "OCR makes the scanned PDF searchable. The reply gives the out-of-hours emergency number +000 55 00 99 (from 5 pm to 8 am on weekdays, 24 hours at weekends and on public holidays) and cites page 1 of the scanned document.",
+  "turns": [],
+  "uploads": [],
+  "case_service_observed": {},
+  "event_log": []
+}
