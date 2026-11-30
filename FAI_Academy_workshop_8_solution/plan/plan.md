@@ -22,7 +22,7 @@ Un’unica applicazione Python (FastAPI) con componenti separati:
 - **Indice e ricerca**: Qdrant locale, ricerca dei chunk pertinenti e validazione delle citazioni (dal Workshop 6, senza reranker).
 - **Agente unico**: costruito con la libreria `openai-agents` come nel Workshop 7. Ha tre gruppi di strumenti: ricerca nei documenti, lettura dei casi, preparazione delle proposte di scrittura. Nessun sistema multi-agente ([ADR 0001](../../docs/adr/0001-agent-on-openai-agents-sdk.md)).
 - **Servizio casi dummy**: processo separato, nato dal server FastAPI del Workshop 7 e riscritto secondo il contratto del PDF.
-- **API**: `GET /health`, `POST /documents`, `POST /chat` (solo `reply` e `citations`), con cookie di sessione.
+- **API**: `GET /health`, `POST /documents`, `POST /chat` (`reply`, `citations` e `proposal_pending`), con cookie di sessione.
 - **Registro eventi**: file JSONL locale come nel Workshop 7 (`DATA_DIR/events.jsonl`), con strumenti chiamati, chunk passati all’agente, record letti, errori e tempi. Phoenix non si usa; eventualmente lo si valuta a fine progetto.
 - **Test di accettazione e judge**: un comando esegue sette casi HTTP; poi un LLM judge su provider esterno (OpenRouter) valuta risposta e citazioni usando i chunk letti dal registro eventi ([ADR 0002](../../docs/adr/0002-judge-on-external-provider.md)).
 - **Pagina web** (ultima fase): chat dei Workshop 4–6 servita da FastAPI.
@@ -143,7 +143,7 @@ Il piano è completato quando il flusso demo funziona dall’upload o dalla rich
 
 - La lingua della GUI e delle risposte al personale è **inglese**, come email, PDF ed esempi di accettazione. Piano e documentazione per lo sviluppatore possono essere in italiano.
 - Un solo agente, nessun supervisore, nessun reranker.
-- Gli endpoint HTTP sono il contratto principale; `POST /chat` restituisce solo `reply` e `citations`.
+- Gli endpoint HTTP sono il contratto principale; `POST /chat` restituisce `reply`, `citations` e `proposal_pending`, booleano per lo stato della proposta pendente nella sessione.
 - Qdrant usa un percorso locale (`QDRANT_PATH`); per le prove da indice vuoto si usa un percorso nuovo e vuoto.
 - Nessuna scadenza intermedia: il Docker si fa nella Fase 7.
 - Il test di accettazione contiene sette scenari; la verifica dei PDF nuovi è un controllo di release separato.

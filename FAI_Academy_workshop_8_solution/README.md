@@ -180,7 +180,9 @@ body or missing settings: never reported as a Case that does not exist).
 
 The reply is the agent's own prose (ADR 0004; instructions
 `agent_instructions_v4`): no second model call reformats it, and `/chat`
-returns only `reply` and `citations`. The instructions ask for three short
+returns `reply`, `citations` and the boolean `proposal_pending`, which lets the
+Staff page show confirmation controls without inferring state from prose. The
+instructions ask for three short
 parts when the reply concerns a Case (**Confirmed**, **Not verified or
 unknown**, **Suggested next step**), state that a recorded inspection is not
 a completed repair, keep what the Resident reports attributed to them, and

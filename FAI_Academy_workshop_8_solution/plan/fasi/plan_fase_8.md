@@ -5,9 +5,11 @@ un’interfaccia nel browser è gradita ma non obbligatoria.
 I test e la prova usano le API delle fasi 2–5; la pagina web
 serve a mostrare il flusso a un collega dello sportello.
 
-La pagina usa solo gli endpoint esistenti (`POST /documents`,
-`POST /chat`) più una piccola rotta di supporto per iniziare
-una chat nuova. Non cambia il contratto delle API.
+La pagina usa gli endpoint esistenti (`POST /documents`, `POST /chat`)
+più una piccola rotta di supporto per iniziare una chat nuova.
+`POST /chat` espone anche `proposal_pending`, un booleano derivato
+dallo stato server della sessione, così la pagina non deduce lo stato
+della proposta dal testo della risposta.
 
 ## GUI web minima
 

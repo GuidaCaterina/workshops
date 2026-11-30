@@ -79,6 +79,7 @@ class ChatResult:
     session_id: str
     reply: str
     citations: list[PageCitation]
+    proposal_pending: bool
 
 
 class ChatService:
@@ -96,6 +97,10 @@ class ChatService:
         self._cases = cases
         self._events = events
         self._sessions = SessionStore()
+
+    def reset(self, session_id: str | None) -> None:
+        """Discard the current chat and its pending Proposal."""
+        self._sessions.discard(session_id)
 
     async def handle(self, session_id: str | None, message: str) -> ChatResult:
         command = message.strip().lower()
@@ -171,7 +176,9 @@ class ChatService:
                 reply = f"{reply}\n\n{STILL_PENDING}"
             session.add_exchange(message, reply)
             log(reply)
-        return ChatResult(session.session_id, reply, citations)
+        return ChatResult(
+            session.session_id, reply, citations, session.proposal is not None
+        )
 
     async def _command(
         self, session_id: str | None, message: str, command: str
@@ -213,7 +220,7 @@ class ChatService:
                     "duration_ms": round((time.perf_counter() - started) * 1000),
                 }
             )
-        return ChatResult(session.session_id, reply, [])
+        return ChatResult(session.session_id, reply, [], session.proposal is not None)
 
 
 def _dump(proposal: Proposal | None) -> dict | None:

@@ -67,6 +67,11 @@ class SessionStore:
         self._sessions[session.session_id] = session
         return session
 
+    def discard(self, session_id: str | None) -> None:
+        """Forget one chat, including any pending Proposal it owns."""
+        if session_id:
+            self._sessions.pop(session_id, None)
+
 
 def _message_tokens(messages: list[TResponseInputItem]) -> int:
     """Message text plus the per-message overhead, as in workshop 6 ``context.py``."""

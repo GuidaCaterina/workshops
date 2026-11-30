@@ -146,7 +146,11 @@ def test_a_greeting_without_search_is_answered_as_written(make_client):
     with make_client(model) as client:
         response = client.post("/chat", json={"message": "Hi"})
 
-    assert response.json() == {"reply": "Hello, how can I help?", "citations": []}
+    assert response.json() == {
+        "reply": "Hello, how can I help?",
+        "citations": [],
+        "proposal_pending": False,
+    }
 
 
 def first_citation(outputs: list[str]) -> int:
@@ -175,7 +179,8 @@ def test_answer_cites_the_uploaded_document_and_page_from_chunk_metadata(make_cl
 
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"reply", "citations"}
+    assert set(body) == {"reply", "citations", "proposal_pending"}
+    assert body["proposal_pending"] is False
     assert "Directorate" in body["reply"]
     assert "[" not in body["reply"]
     assert body["citations"] == [{"document_id": document_id, "page": 1}]
@@ -414,6 +419,7 @@ def test_ranges_after_two_searches_become_verified_page_citations(
     assert body == {
         "reply": "The policy supports these statements.",
         "citations": expected,
+        "proposal_pending": False,
     }
     assert event["errors"] == []
 
@@ -442,6 +448,7 @@ def test_supported_citation_formats_preserve_text_labels_and_years(make_client, 
     assert body == {
         "reply": "Policy [2024] supports the answer. Case facts [Case service].",
         "citations": [{"document_id": document_id, "page": 1}],
+        "proposal_pending": False,
     }
 
 

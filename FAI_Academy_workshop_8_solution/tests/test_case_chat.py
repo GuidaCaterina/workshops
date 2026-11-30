@@ -71,7 +71,11 @@ def test_agent_discovers_references_and_reads_the_case_record(case_client, tmp_p
     with case_client(model) as client:
         response = client.post("/chat", json={"message": RADIATOR_QUESTION})
 
-    assert response.json() == {"reply": INSPECTION, "citations": []}
+    assert response.json() == {
+        "reply": INSPECTION,
+        "citations": [],
+        "proposal_pending": False,
+    }
     listed, read = outputs(model)
     assert listed["outcome"] == "found"
     assert INSPECTED in [case["case_reference"] for case in listed["cases"]]
@@ -108,7 +112,7 @@ def test_a_reference_staff_did_not_write_is_not_looked_up(case_client, tmp_path,
     [refused] = outputs(model)
     assert refused["outcome"] == "not_supplied"
     assert "Do not guess" in refused["message"]
-    assert body == {"reply": WHICH_CASE, "citations": []}
+    assert body == {"reply": WHICH_CASE, "citations": [], "proposal_pending": False}
     [event] = read_events(tmp_path)
     [call] = event["tool_calls"]
     assert call["outcome"] == "not_supplied"
@@ -170,7 +174,11 @@ def test_unknown_reference_is_stated_by_the_app(case_client, tmp_path):
     with case_client(model) as client:
         body = client.post("/chat", json={"message": "What about HOU-DUMMY-999?"})
 
-    assert body.json() == {"reply": NOT_RECOGNISED, "citations": []}
+    assert body.json() == {
+        "reply": NOT_RECOGNISED,
+        "citations": [],
+        "proposal_pending": False,
+    }
     [read] = outputs(model)
     assert read == {"outcome": "unknown_reference", "message": read["message"]}
     assert "does not recognise" in read["message"]
@@ -275,7 +283,7 @@ def test_the_case_read_keeps_the_reply_after_a_failed_policy_search(
     with case_client(model, embedder=FakeEmbedder(fail_on_call=1)) as client:
         body = client.post("/chat", json={"message": RADIATOR_QUESTION}).json()
 
-    assert body == {"reply": prose, "citations": []}
+    assert body == {"reply": prose, "citations": [], "proposal_pending": False}
     [event] = read_events(tmp_path)
     assert "embedding service unavailable" in event["errors"][0]
 
@@ -306,7 +314,11 @@ def test_without_any_evidence_the_reply_is_prudent(
             "/chat", json={"message": f"Is the repair on {reference} finished?"}
         ).json()
 
-    assert body == {"reply": f"{expected} {UNVERIFIED_REPLY}", "citations": []}
+    assert body == {
+        "reply": f"{expected} {UNVERIFIED_REPLY}",
+        "citations": [],
+        "proposal_pending": False,
+    }
 
 
 def test_reply_cites_policy_next_to_the_case_data(case_client):
@@ -374,7 +386,7 @@ def test_the_listed_cases_are_the_reply(case_client, tmp_path):
     with case_client(model) as client:
         body = client.post("/chat", json={"message": LIST_QUESTION}).json()
 
-    assert body == {"reply": prose, "citations": []}
+    assert body == {"reply": prose, "citations": [], "proposal_pending": False}
     [event] = read_events(tmp_path)
     assert event["errors"] == []
 
@@ -455,7 +467,11 @@ def test_an_invalid_citation_gives_the_prudent_reply_with_the_failed_lookups(
             "/chat", json={"message": f"Check {INSPECTED} and HOU-DUMMY-999."}
         ).json()
 
-    assert body == {"reply": f"{NOT_RECOGNISED} {UNVERIFIED_REPLY}", "citations": []}
+    assert body == {
+        "reply": f"{NOT_RECOGNISED} {UNVERIFIED_REPLY}",
+        "citations": [],
+        "proposal_pending": False,
+    }
     [event] = read_events(tmp_path)
     assert event["errors"][0].startswith("invalid_citation")
 

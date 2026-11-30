@@ -50,11 +50,13 @@ def test_a_confirmed_follow_up_is_saved_once_with_the_exact_note(
     before = api.get(f"/cases/{INSPECTED}").json()
 
     with case_client(follow_up_model()) as client:
-        proposal = client.post(
+        pending = client.post(
             "/chat", json={"message": f"Add a note to {INSPECTED}: {NOTE}"}
-        ).json()["reply"]
+        ).json()
+        proposal = pending["reply"]
+        assert pending["proposal_pending"] is True
         assert follow_ups(api) == before["follow_ups"]  # Nothing while pending.
-        confirmed = client.post("/chat", json={"message": "confirm"}).json()["reply"]
+        confirmed = client.post("/chat", json={"message": "confirm"}).json()
 
     assert f"Case reference: {INSPECTED}" in proposal
     assert f"Note: {NOTE}" in proposal
@@ -63,7 +65,8 @@ def test_a_confirmed_follow_up_is_saved_once_with_the_exact_note(
     [new] = after["follow_ups"][len(before["follow_ups"]) :]
     assert new["note"] == NOTE
     assert after["status"] == before["status"]
-    assert new["follow_up_id"] in confirmed
+    assert new["follow_up_id"] in confirmed["reply"]
+    assert confirmed["proposal_pending"] is False
     events = read_events(tmp_path)
     [write] = events[-1]["writes"]
     assert write["request"] == f"POST /cases/{INSPECTED}/follow-ups"
@@ -89,16 +92,18 @@ def test_a_confirmed_repair_report_creates_one_case_with_the_exact_fields(
     with case_client(repair_report_model()) as client:
         proposal = client.post(
             "/chat", json={"message": "Please record a new repair: the gate."}
-        ).json()["reply"]
+        ).json()
+        assert proposal["proposal_pending"] is True
         assert references(api) == before  # No write while pending.
         confirmed = client.post("/chat", json={"message": " Confirm "}).json()
 
-    assert f"- Title: {TITLE}\n- Report: {REPORT}" in proposal
+    assert f"- Title: {TITLE}\n- Report: {REPORT}" in proposal["reply"]
     [new] = references(api) - before
     detail = api.get(f"/cases/{new}").json()
     assert (detail["title"], detail["report"]) == (TITLE, REPORT)
     assert new in confirmed["reply"]
     assert confirmed["citations"] == []
+    assert confirmed["proposal_pending"] is False
 
 
 def test_cancel_discards_the_proposal_and_saves_nothing(case_client, api, tmp_path):
@@ -107,11 +112,13 @@ def test_cancel_discards_the_proposal_and_saves_nothing(case_client, api, tmp_pa
 
     with case_client(follow_up_model()) as client:
         client.post("/chat", json={"message": f"Add a note to {INSPECTED}: {NOTE}"})
-        cancelled = client.post("/chat", json={"message": "cancel"}).json()["reply"]
-        again = client.post("/chat", json={"message": "confirm"}).json()["reply"]
+        cancelled = client.post("/chat", json={"message": "cancel"}).json()
+        again = client.post("/chat", json={"message": "confirm"}).json()
 
-    assert "Nothing was saved" in cancelled
-    assert "no pending Proposal" in again
+    assert "Nothing was saved" in cancelled["reply"]
+    assert cancelled["proposal_pending"] is False
+    assert "no pending Proposal" in again["reply"]
+    assert again["proposal_pending"] is False
     assert api.get("/cases").json() == before
     assert follow_ups(api) == before_follow_ups
     assert [e.get("writes") for e in read_events(tmp_path)[1:]] == [[], []]
@@ -123,9 +130,10 @@ def test_confirm_without_a_proposal_creates_nothing_and_calls_no_model(
     before = api.get("/cases").json()
 
     with case_client(ScriptedModel()) as client:
-        reply = client.post("/chat", json={"message": "confirm"}).json()["reply"]
+        result = client.post("/chat", json={"message": "confirm"}).json()
 
-    assert reply == "There is no pending Proposal to confirm, so nothing was saved."
+    assert result["reply"] == "There is no pending Proposal to confirm, so nothing was saved."
+    assert result["proposal_pending"] is False
     assert api.get("/cases").json() == before
 
 
@@ -221,14 +229,19 @@ def test_a_new_proposal_replaces_the_pending_one_without_mixing(case_client, api
     before_follow_ups = follow_ups(api)
 
     with case_client(model) as client:
-        client.post("/chat", json={"message": f"Add a note to {INSPECTED}: {NOTE}"})
-        reply = client.post(
+        initial = client.post(
+            "/chat", json={"message": f"Add a note to {INSPECTED}: {NOTE}"}
+        ).json()
+        assert initial["proposal_pending"] is True
+        pending = client.post(
             "/chat", json={"message": "No, record a new repair instead."}
-        ).json()["reply"]
+        ).json()
         client.post("/chat", json={"message": "confirm"})
 
-    assert reply.startswith("This Proposal replaces the previous one")
-    assert NOTE not in reply
+    assert pending["reply"].startswith("This Proposal replaces the previous one")
+    assert pending["proposal_pending"] is True
+    assert f"- Title: {TITLE}" in pending["reply"]
+    assert NOTE not in pending["reply"]
     assert follow_ups(api) == before_follow_ups
     [new] = references(api) - before
     assert api.get(f"/cases/{new}").json()["title"] == TITLE

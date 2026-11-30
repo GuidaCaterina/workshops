@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Latentia Staff Assistant</title>
+  <link rel="stylesheet" href="/static/chat.css">
+  <script src="/static/chat.js" defer></script>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div><p class="eyebrow">Principality of Latentia</p><h1>Staff assistant</h1></div>
+      <button id="new-chat" class="quiet-button" type="button">New chat</button>
+    </header>
+
+    <section class="upload-panel" aria-labelledby="upload-heading">
+      <div><h2 id="upload-heading">Policy documents</h2><p>Upload a PDF to make it available to the assistant.</p></div>
+      <form id="upload-form">
+        <label class="file-picker" for="pdf-file">Choose PDF</label>
+        <input id="pdf-file" name="file" type="file" accept="application/pdf,.pdf" required>
+        <button id="upload-button" type="submit">Upload</button>
+      </form>
+      <p id="upload-status" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="conversation-panel" aria-label="Assistant conversation">
+      <div id="transcript" role="log" aria-live="polite" aria-relevant="additions">
+        <article class="message assistant"><p>Welcome to Latentia. How can I help you today?</p></article>
+      </div>
+      <section id="proposal" class="proposal" aria-labelledby="proposal-heading" hidden>
+        <div><p class="eyebrow">Decision needed</p><h2 id="proposal-heading">Pending proposal</h2></div>
+        <pre id="proposal-details"></pre>
+        <div class="proposal-actions">
+          <button id="cancel-proposal" class="quiet-button" type="button">Cancel</button>
+          <button id="confirm-proposal" type="button">Confirm</button>
+        </div>
+      </section>
+      <p id="chat-status" class="status" role="status" aria-live="polite"></p>
+      <form id="composer">
+        <label class="visually-hidden" for="message">Message to the Latentia assistant</label>
+        <textarea id="message" rows="2" placeholder="Ask about a policy or a Case…" required></textarea>
+        <button id="send-button" type="submit" aria-label="Send message">Send</button>
+      </form>
+    </section>
+    <footer>Check the cited policy pages before advising a Resident.</footer>
+  </main>
+</body>
+</html>
