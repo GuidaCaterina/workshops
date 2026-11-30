@@ -14,8 +14,14 @@ let proposalPending = false;
 function addMessage(role, text, citations = []) {
   const article = document.createElement('article');
   article.className = `message ${role}`;
-  const body = document.createElement('p');
-  body.textContent = text;
+  const body = document.createElement('div');
+  if (role === 'assistant') {
+    appendMarkdown(body, text);
+  } else {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = text;
+    body.append(paragraph);
+  }
   article.append(body);
   if (role === 'assistant' && citations.length) {
     const heading = document.createElement('h3');
@@ -31,6 +37,75 @@ function addMessage(role, text, citations = []) {
   }
   transcript.append(article);
   article.scrollIntoView({ block: 'nearest' });
+}
+
+function appendMarkdown(container, text) {
+  const lines = text.split(/\r?\n/);
+  let paragraphLines = [];
+  let list = null;
+
+  function flushParagraph() {
+    if (!paragraphLines.length) return;
+    const paragraph = document.createElement('p');
+    paragraphLines.forEach((line, index) => {
+      if (index) paragraph.append(document.createElement('br'));
+      appendInlineMarkdown(paragraph, line);
+    });
+    container.append(paragraph);
+    paragraphLines = [];
+  }
+
+  function flushList() {
+    if (!list) return;
+    container.append(list);
+    list = null;
+  }
+
+  for (const line of lines) {
+    const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
+    const heading = line.match(/^\s{0,3}(#{1,3})\s+(.+)$/);
+    if (bullet) {
+      flushParagraph();
+      if (!list) list = document.createElement('ul');
+      const item = document.createElement('li');
+      appendInlineMarkdown(item, bullet[1]);
+      list.append(item);
+    } else if (heading) {
+      flushParagraph();
+      flushList();
+      const title = document.createElement(`h${heading[1].length + 1}`);
+      appendInlineMarkdown(title, heading[2]);
+      container.append(title);
+    } else if (!line.trim()) {
+      flushParagraph();
+      flushList();
+    } else {
+      flushList();
+      paragraphLines.push(line);
+    }
+  }
+  flushParagraph();
+  flushList();
+}
+
+function appendInlineMarkdown(container, text) {
+  const token = /(`[^`\n]+`|\*\*[^*\n]+\*\*)/g;
+  let offset = 0;
+  for (const match of text.matchAll(token)) {
+    container.append(document.createTextNode(text.slice(offset, match.index)));
+    const value = match[0];
+    if (value.startsWith('`')) {
+      const code = document.createElement('code');
+      code.textContent = value.slice(1, -1);
+      container.append(code);
+    } else {
+      const strong = document.createElement('strong');
+      strong.textContent = value.slice(2, -2);
+      container.append(strong);
+    }
+    offset = match.index + value.length;
+  }
+  container.append(document.createTextNode(text.slice(offset)));
 }
 
 function setBusy(value) {
