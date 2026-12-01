@@ -4,7 +4,7 @@ The first uses the Delivery Pack; the second asks about Cases in the
 Dummy case service.
 
 Like the workshop 5-6 live tests, it uses the real corpus PDF (here from the
-workshop 6 data) on an empty index in a temporary ``DATA_DIR``.
+local acceptance documents) on an empty index in a temporary ``DATA_DIR``.
 
 Runs only with ``--run-live``: it calls the paid model and embedding APIs.
 Calls are capped: past the cap the next call fails instead of being sent,
@@ -31,8 +31,8 @@ from municipal_assistant.config import load_settings
 from municipal_assistant.documents.embeddings import Embedder, OpenAIEmbedder
 
 SMOKE_PDF = (
-    Path(__file__).resolve().parents[2]
-    / "FAI_Academy_workshop_6_solution/data/latentia/documents"
+    Path(__file__).resolve().parents[1]
+    / "acceptance/documents"
     / "Public housing repairs - responsibilities - Latentia.pdf"
 )
 MAX_MODEL_CALLS = 16
